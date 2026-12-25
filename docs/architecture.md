@@ -14,6 +14,7 @@ through an installed package rather than accidentally through the working direct
 | `src/shruti/pilot.py`, `starter.py` | Import local drafts and seed public examples without approval |
 | `src/shruti/cli.py`, `web.py` | CLI and local-only research console |
 | `src/shruti/console_view.py`, `dashboard.py` | Presentation, read-only corpus inventory and credential-free aggregates |
+| `src/shruti/lab.py` | Pair eligibility, exact review, conservative budgets and confirmation plans |
 | `tests/` | Offline unit and integration regression tests |
 | `examples/` | Public synthetic examples, not live evidence |
 | `docs/` | Protocol and engineering documentation |

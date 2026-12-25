@@ -50,3 +50,21 @@ def write_runtime_config(path: Path, model: str, voice: str) -> None:
             "SHRUTI_MAX_TTS_CALLS=2\nSHRUTI_MAX_ASR_CALLS=2\nSHRUTI_MAX_LLM_CALLS=0\n"
         )
     path.chmod(0o600)
+
+
+def seed_public_examples(directory: Path) -> int:
+    """Add separate public EX cases only when their whole case is absent."""
+    from .sample_cases import public_examples
+
+    directory.mkdir(parents=True, exist_ok=True)
+    examples = public_examples()
+    existing = {s.case_id for s in examples if any(directory.glob(f"{s.case_id}-*.json"))}
+    created = 0
+    for sentence in examples:
+        if sentence.case_id in existing:
+            continue
+        dest = directory / f"{sentence.case_id}-{sentence.representation}.json"
+        with dest.open("x", encoding="utf-8") as f:
+            f.write(sentence.model_dump_json(indent=2))
+        created += 1
+    return created

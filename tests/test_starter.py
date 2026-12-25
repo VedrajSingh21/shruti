@@ -61,3 +61,24 @@ def test_cli_json_handles_legacy_windows_encoding(monkeypatch):
     cli.out({"transcript": "आपकी किस्त सौ रुपये है।"})
     assert rendered[0].isascii()
     assert json.loads(rendered[0])["transcript"] == "आपकी किस्त सौ रुपये है।"
+
+
+def test_public_examples_are_unapproved_and_idempotent(tmp_path):
+    from shruti.lab import eligible_pairs
+    from shruti.models import Sentence
+    from shruti.starter import seed_public_examples
+
+    assert seed_public_examples(tmp_path) == 32
+    assert len(eligible_pairs(tmp_path)) == 24
+    assert seed_public_examples(tmp_path) == 0
+    for path in tmp_path.glob("*.json"):
+        s = Sentence.model_validate_json(path.read_text(encoding="utf-8"))
+        assert s.review is None and s.case_id.startswith("EX")
+        from shruti.normalize import screen
+
+        assert (
+            screen(s.text, s.assertions).status == "automated_pass"
+        )  # text-only fixture sanity; not speech evidence
+    p = tmp_path / "EX02-baseline.json"
+    old = p.read_bytes()
+    assert seed_public_examples(tmp_path) == 0 and p.read_bytes() == old

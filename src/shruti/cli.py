@@ -57,11 +57,12 @@ def setup_local(
     configure: bool = typer.Option(False, "--configure"),
 ):
     """Prepare an unapproved synthetic starter and optional private model configuration."""
-    from .starter import prepare_pair, write_runtime_config
+    from .starter import prepare_pair, seed_public_examples, write_runtime_config
     from .web import private_config
 
     try:
         result = prepare_pair(sentence_dir)
+        result["additional_example_sentences"] = seed_public_examples(sentence_dir)
         values = private_config(config_path)
         ready = bool(values.get("SARVAM_TTS_MODEL") and values.get("SARVAM_TTS_VOICE"))
         if configure and not ready:

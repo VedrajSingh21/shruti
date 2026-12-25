@@ -172,3 +172,113 @@ def test_corpus_summary_omits_private_text_and_held_case(console):
     html = c.get("/corpus").text
     assert "P01" in html and "Pending review" in html
     assert "P06" not in html and "WITHHELD-FIXTURE" not in html and "सौ रुपये" not in html
+
+
+def test_lab_review_and_live_gate(console):
+    from shruti.store import approved, sentence_digest
+
+    state, c, url = console
+    b, v = state.read_pair()
+    fields = {
+        "csrf": state.csrf,
+        "case": "P01",
+        "representation": "number_format",
+        "bdigest": sentence_digest(b),
+        "vdigest": sentence_digest(v),
+    }
+    assert "Controlled experiment lab" in c.get("/lab").text
+    assert c.get("/lab?pair=unknown").status_code == 400
+    assert (
+        c.post(
+            "/lab/review",
+            data={**fields, "reviewer": "fixture", "attest": "yes"},
+            headers={"Origin": "https://example.invalid"},
+        ).status_code
+        == 403
+    )
+    c.post(
+        "/lab/review",
+        data={**fields, "bdigest": "wrong", "reviewer": "fixture", "attest": "yes"},
+        headers={"Origin": url},
+    )
+    assert not approved(state.read_pair()[0])
+    r = c.post(
+        "/lab/review",
+        data={**fields, "reviewer": "fixture", "attest": "yes"},
+        headers={"Origin": url},
+    )
+    assert r.status_code == 303 and r.headers["location"].startswith("/lab?")
+    assert all(approved(s) for s in state.read_pair())
+    # No active key or free-credit authorization: no live requests or reservations.
+    c.post(
+        "/lab/run",
+        data={**fields, "phase": "screening", "credits": "1000"},
+        headers={"Origin": url},
+    )
+    s = Store(state.store_dir)
+    try:
+        assert not s.rows()
+        assert not s.db.execute("SELECT * FROM reservations").fetchall()
+    finally:
+        s.close()
+
+
+def test_lab_executes_exactly_one_mocked_pair(console, monkeypatch):
+    import base64
+    import time
+
+    from test_workflow import mock_wav
+
+    from shruti import web
+    from shruti.provider import Sarvam
+    from shruti.store import sentence_digest
+
+    state, c, url = console
+    calls = []
+    raw = base64.b64encode(mock_wav()).decode()
+
+    def fake(request):
+        calls.append(request.url.path)
+        if request.url.path == "/text-to-speech":
+            return httpx.Response(200, json={"audios": [raw]})
+        return httpx.Response(200, json={"transcript": "आपकी किस्त सौ रुपये है।"})
+
+    monkeypatch.setattr(web, "Sarvam", lambda key: Sarvam(key, httpx.MockTransport(fake)))
+    b, v = state.read_pair()
+    fields = {
+        "csrf": state.csrf,
+        "case": "P01",
+        "representation": "number_format",
+        "bdigest": sentence_digest(b),
+        "vdigest": sentence_digest(v),
+    }
+    assert (
+        c.post(
+            "/lab/review",
+            data={**fields, "reviewer": "fixture", "attest": "yes"},
+            headers={"Origin": url},
+        ).status_code
+        == 303
+    )
+    c.post(
+        "/key",
+        data={"csrf": state.csrf, "api_key": "fixture-not-real-key-123"},
+        headers={"Origin": url},
+    )
+    assert (
+        c.post(
+            "/lab/run",
+            data={**fields, "phase": "screening", "credits": "1000", "free_only": "yes"},
+            headers={"Origin": url},
+        ).status_code
+        == 303
+    )
+    deadline = time.monotonic() + 4
+    while state.busy and time.monotonic() < deadline:
+        time.sleep(0.025)
+    assert not state.busy and not state.has_key()
+    assert calls == ["/text-to-speech", "/speech-to-text"] * 2
+    results = c.get("/results.json").json()
+    assert results["completed_tts"] == 2 and results["completed_asr"] == 2
+    assert results["screening"]["N"] == 0  # no invented human judgments
+    assert results["reserved_calls"]["tts"] == 2

@@ -253,6 +253,7 @@ def esc(v) -> str:
 NAVIGATION = (
     ("Research console", "/", "Overview"),
     ("Research library", "/corpus", "Corpus"),
+    ("Experiment lab", "/lab", "Lab"),
     ("Evidence report", "/results", "Results"),
     ("Research method", "/method", "Protocol"),
     ("Blind listening", "/blind", "Blind listening"),

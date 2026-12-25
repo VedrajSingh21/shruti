@@ -28,7 +28,7 @@ cd shruti
 .\run_shruti.bat
 ```
 
-For an existing clone, stop the console, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`. The launcher creates a virtual environment, installs the dependencies and initializes a **public synthetic starter pair** locally (INR 100, not the separately reviewed private research corpus). Existing pilot and evidence files are preserved. On the first run, enter the exact private model and speaker identifiers from the organizer guide into the hidden terminal prompts, or leave the model blank for an offline session. Neither the key nor restricted guide is downloaded or embedded in the repository. Enter the key only in the console’s masked input. No API calls occur during setup.
+For an existing clone, stop the console, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`. The launcher creates a virtual environment, installs the dependencies and initializes a **public synthetic starter pair** locally (INR 100) and eight additional fictional example cases covering dates, times, identifiers, measurements and currency. These are unapproved examples, not the separately reviewed private research corpus or performance evidence. Existing pilot and evidence files are preserved. On the first run, enter the exact private model and speaker identifiers from the organizer guide into the hidden terminal prompts, or leave the model blank for an offline session. Neither the key nor restricted guide is downloaded or embedded in the repository. Enter the key only in the console’s masked input. No API calls occur during setup.
 
 For manual installation:
 
@@ -52,6 +52,10 @@ This is a manually supplied transcript, **not** generated speech or experimental
 ### Private research console
 
 Use `shruti setup-local` to initialize the public synthetic starter, then `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It includes an overview, local corpus inventory, protocol, aggregate evidence dashboard and separate blind listening workspace. The results view can download aggregate JSON without raw audio, model/voice identifiers, transcripts or API keys; inspect it before sharing. Independent pilot review and human judgment remain required. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
+
+### Experiment lab
+
+The local **Lab** tab lets you choose any eligible baseline/variant in your private corpus, record genuine independent review of its exact displayed text, authorize a screening pair or one fresh confirmation repeat, and inspect confirmation progress. All provider calls are made on the local Python backend, never by browser code. Configure conservative lifetime caps in the ignored `private/runtime.env` and restart when idle; the initial 2+2 cap is purposefully small. A click cannot trigger a batch, a fallback, or an automatic retry. Review clips in the blind listener tab before using results.
 
 ### Private live experiment setup
 

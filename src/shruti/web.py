@@ -20,7 +20,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from .console_view import esc, page
 from .dashboard import METHOD_VIEW, corpus_summary, corpus_view, result_view, results_summary
-from .experiment import matched_report, run_one
+from .experiment import confirmation, matched_report, run_one
+from .lab import eligible_pairs, lifetime_budget, plan_pair, read_pair, record_pair_review
 from .models import Review, RunSettings, Sentence
 from .provider import ProviderError, Sarvam
 from .store import Store, approved, sentence_digest, utc
@@ -169,8 +170,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._blind()
         if route == "/corpus":
             return self._send(
-                page("Research library", corpus_view(corpus_summary(state.sentence_dir)))
+                page(
+                    "Research library",
+                    corpus_view(corpus_summary(state.sentence_dir))
+                    + self._form("/seed-examples", "", "Add unapproved public sample cases"),
+                )
             )
+        if route == "/lab":
+            return self._lab()
         if route == "/method":
             return self._send(page("Research method", METHOD_VIEW))
         if route in ("/results", "/results.json"):
@@ -236,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
             config_ready = bool(
                 state.config.get("SARVAM_TTS_MODEL") and state.config.get("SARVAM_TTS_VOICE")
             )
-            setup = '<section class="card"><h2>02 · Private API session</h2><p>Key input is masked and held in this local process for up to 30 minutes. It is not stored or displayed. No API request occurs on key entry. Do not paste a .env file or other secrets.</p>'
+            setup = '<section class="card" id="api-session"><h2>02 · Private API session</h2><p>Key input is masked and held in this local process for up to 30 minutes. It is not stored or displayed. No API request occurs on key entry. Do not paste a .env file or other secrets.</p>'
             if not state.allow_live:
                 setup += '<p class="notice">Offline-only mode. Start explicitly with --allow-live to enable a free-credit pilot.</p>'
             elif key_ready:
@@ -274,6 +281,102 @@ class Handler(BaseHTTPRequestHandler):
             self._send(page("Research console", top + review + setup + pilot + review_runs))
         finally:
             s.close()
+
+    def _lab(self):
+        state = self.server.state
+
+        query = parse_qs(urlsplit(self.path).query)
+        pairs = eligible_pairs(state.sentence_dir)
+        selected = query.get("pair", [""])[0]
+        choices = {f"{case}/{rep}": (case, rep) for case, rep in pairs}
+        if not selected and choices:
+            selected = next(iter(choices))
+        body = '<div class="eyebrow">Workspace / experiment lab</div><h1>Controlled experiment lab.</h1><p class="lede">Choose an eligible baseline and representation. Each live click authorizes one fresh pair only; budgets and independent review remain required.</p>'
+        if state.message:
+            body += f'<p class="notice" role="status">{esc(state.message)}</p>'
+        if not choices:
+            return self._send(
+                page(
+                    "Experiment lab",
+                    body
+                    + '<p class="notice">No eligible pairs. Import the private pilot or seed the public examples.</p>',
+                )
+            )
+        if selected not in choices:
+            return self._reject(400)
+        options = "".join(
+            f'<option value="{esc(k)}" {"selected" if k == selected else ""}>{esc(k)}</option>'
+            for k in choices
+        )
+        body += f'<section class="card"><h2>Select experiment</h2><form action="/lab" method="get"><label for="pair">Eligible case and representation</label><select id="pair" name="pair">{options}</select><button>Open pair</button></form></section>'
+        case, rep = choices[selected]
+        b, v = read_pair(state.sentence_dir, case, rep)
+        expected = "; ".join(
+            f"{a.expected} {a.unit or a.type} ({a.target_role})" for a in b.assertions
+        )
+        fields = f'<input type="hidden" name="case" value="{esc(case)}"><input type="hidden" name="representation" value="{esc(rep)}"><input type="hidden" name="bdigest" value="{sentence_digest(b)}"><input type="hidden" name="vdigest" value="{sentence_digest(v)}">'
+        body += f'<section class="card"><h2>Review this exact pair</h2><div class="row"><div><h3>Baseline</h3><div class="script">{esc(b.text)}</div></div><div><h3>Variant</h3><div class="script">{esc(v.text)}</div></div></div><p>Exact target: {esc(expected)}</p>'
+        ready = approved(b) and approved(v)
+        if ready:
+            body += '<p class="pill ok">Both sentences independently approved</p>'
+        else:
+            body += self._form(
+                "/lab/review",
+                fields
+                + '<label>Actual fluent independent reviewer alias</label><input required name="reviewer" maxlength="80"><div class="checks"><label><input required type="checkbox" name="attest" value="yes">The reviewer independently verified exactly these sentences, identical meaning and fictional data. I am accurately recording that approval.</label></div>',
+                "Record exact review",
+            )
+        body += "</section>"
+        s = Store(state.store_dir)
+        try:
+            try:
+                budget = lifetime_budget(state.config, s)
+                capacity = all(x["remaining"] >= 2 for x in budget.values())
+                counters = " · ".join(
+                    f"{stage.upper()}: {x['used']}/{x['cap']} reserved"
+                    for stage, x in budget.items()
+                )
+            except ValueError:
+                capacity = False
+                counters = "Invalid configured lifetime caps"
+            key_ready = state.has_key()
+            cfg_ready = bool(
+                state.config.get("SARVAM_TTS_MODEL") and state.config.get("SARVAM_TTS_VOICE")
+            )
+            body += f'<section class="card"><h2>Run next pair</h2><p>{esc(counters)}</p><p class="muted">Caps are in private/runtime.env; increase only after checking free-credit balance and actual provider charges. The initial default reserves at most two TTS and two ASR calls for the first pair.</p>'
+            if not key_ready:
+                body += '<p><a href="/#api-session">Configure the local session key</a> first.</p>'
+            if not capacity:
+                body += '<p class="notice">Insufficient lifetime reservations for both arms. No calls will be made.</p>'
+            body += self._form(
+                "/lab/run",
+                fields
+                + '<label>Phase</label><select name="phase"><option value="screening">Screening: new pair</option><option value="confirmation">Confirmation: one fresh repeat of five</option></select><label>Actual available free credits</label><input required type="text" name="credits" inputmode="decimal" maxlength="20"><div class="checks"><label><input required type="checkbox" name="free_only" value="yes">I verified enough free credits for exactly this pair; no paid charge or top-up.</label></div>',
+                "Run one reviewed pair",
+                disabled=not (
+                    ready
+                    and key_ready
+                    and cfg_ready
+                    and capacity
+                    and state.allow_live
+                    and not state.busy
+                ),
+            )
+            groups = {
+                r["pair_id"]
+                for r in s.rows()
+                if r["phase"] == "confirmation" and r["case_id"] == case
+            }
+            body += '</section><section class="card"><h2>Confirmation sets</h2>'
+            if not groups:
+                body += '<p class="muted">No confirmation records yet.</p>'
+            for group in sorted(groups):
+                result = confirmation(s, group)
+                body += f"<p><code>{esc(group[:12])}</code> · {esc(result.get('baseline_runs', 0))} baseline / {esc(result.get('variant_runs', 0))} variant · {esc(result.get('result', result.get('status', 'Inspect evidence')))}</p>"
+            body += "</section>"
+        finally:
+            s.close()
+        return self._send(page("Experiment lab", body))
 
     def _blind(self):
         state = self.server.state
@@ -341,7 +444,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._reveal(p.get("run", ""), p.get("reviewer", "")[:80])
         try:
             with state.lock:
-                if route == "/review":
+                if route == "/seed-examples":
+                    from .starter import seed_public_examples
+
+                    n = seed_public_examples(state.sentence_dir)
+                    state.message = (
+                        f"Added {n} unapproved public example sentences. No API requests made."
+                    )
+                    self.send_response(303)
+                    self.send_header("Location", "/corpus")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                elif route == "/review":
                     if p.get("attest") != "yes" or not p.get("reviewer", "").strip():
                         raise ValueError("Actual human review is required")
                     b, v = state.read_pair()
@@ -364,6 +479,59 @@ class Handler(BaseHTTPRequestHandler):
                         os.chmod(tmp, 0o600)
                         os.replace(tmp, dest)
                     state.message = "Independent human review recorded. No requests have been made."
+                elif route in ("/lab/review", "/lab/run"):
+                    from urllib.parse import urlencode
+
+                    case, rep = p.get("case", ""), p.get("representation", "")
+                    b, v = read_pair(state.sentence_dir, case, rep)
+                    digests = (p.get("bdigest", ""), p.get("vdigest", ""))
+                    if digests != (sentence_digest(b), sentence_digest(v)):
+                        raise ValueError("Displayed pair changed")
+                    if route == "/lab/review":
+                        if p.get("attest") != "yes":
+                            raise ValueError("Actual independent review required")
+                        n = record_pair_review(
+                            state.sentence_dir, b, v, p.get("reviewer", ""), digests
+                        )
+                        state.message = f"Recorded {n} exact sentence reviews; no requests made."
+                    else:
+                        if (
+                            not state.allow_live
+                            or state.busy
+                            or not state.has_key()
+                            or p.get("free_only") != "yes"
+                        ):
+                            raise ValueError("Session or free-credit authorization missing")
+                        try:
+                            credit = Decimal(p.get("credits", "0"))
+                        except InvalidOperation:
+                            raise ValueError("Invalid reported balance") from None
+                        if not credit.is_finite() or credit <= 0:
+                            raise ValueError("Positive free credit balance required")
+                        settings = RunSettings(
+                            model=state.config.get("SARVAM_TTS_MODEL", ""),
+                            speaker=state.config.get("SARVAM_TTS_VOICE", ""),
+                        )
+                        store = Store(state.store_dir)
+                        try:
+                            plan = plan_pair(
+                                store, b, v, settings, p.get("phase", ""), state.config
+                            )
+                        finally:
+                            store.close()
+                        key = state.key
+                        state.busy = True
+                        state.message = "Reviewed pair in progress. No automatic retries."
+                        threading.Thread(
+                            target=self._run_planned_pair,
+                            args=(key, b, v, settings, str(credit), plan),
+                            daemon=True,
+                        ).start()
+                    self.send_response(303)
+                    self.send_header("Location", "/lab?" + urlencode({"pair": f"{case}/{rep}"}))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
                 elif route == "/key":
                     if not state.allow_live or state.busy:
                         raise ValueError("Live mode not enabled or busy")
@@ -457,6 +625,51 @@ class Handler(BaseHTTPRequestHandler):
                 "Request not completed; verify required fields, review and session status."
             )
             self._redirect()
+
+    def _run_planned_pair(self, key, b, v, settings, credit, plan):
+        state = self.server.state
+        store = None
+        api = None
+        message = "Pair stopped; inspect local evidence. No retry performed."
+        try:
+            store = Store(state.store_dir)
+            api = Sarvam(key)
+            for sentence in (v, b) if plan["reverse"] else (b, v):
+                rid = run_one(
+                    store,
+                    api,
+                    sentence,
+                    settings,
+                    plan["phase"],
+                    plan["pair_id"],
+                    plan["tts_cap"],
+                    plan["asr_cap"],
+                )
+                store.event(
+                    rid,
+                    "free_credit_attestation",
+                    {
+                        "operator_reported_before_run": credit,
+                        "cap_tts": plan["tts_cap"],
+                        "cap_asr": plan["asr_cap"],
+                        "paid_calls_authorized": False,
+                    },
+                )
+            message = "Reviewed pair completed. Ask a separate listener to record what they heard."
+        except ProviderError as e:
+            message = f"Pair stopped: {e.stage} {e.kind} (HTTP {e.status}). No retry performed."
+        except (ValueError, OSError):
+            pass
+        finally:
+            if api:
+                api.close()
+            if store:
+                store.close()
+            with state.lock:
+                state.busy = False
+                state.message = message
+                state.key = None
+                state.key_deadline = 0
 
     def _live_pair(self, key: str, b: Sentence, v: Sentence, settings: RunSettings, credit: str):
         state = self.server.state

@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #F5F0E7;
+  --color-ivory-deep: #ECE3D3;
+  --color-paper: #FAF6EE;
+  --color-charcoal: #292923;
+  --color-muted: #6A6052;
+  --color-brown: #986443;
+  --color-brown-dark: #6E452C;
+  --color-gold: #E4B343;
+  --color-line: #D8CBB4;
+  --font-serif: Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  body {
+    background-color: #EFE6D6;
+    background-image:
+      radial-gradient(ellipse at 15% 10%, rgba(152, 100, 67, 0.14) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 85%, rgba(152, 100, 67, 0.12) 0%, transparent 50%),
+      linear-gradient(180deg, #F5F0E7 0%, #EDE2D0 100%);
+    background-attachment: fixed;
+    color: #292923;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+/* Subtle organic paper-fiber & warm brown grain overlay */
+.paper-grain {
+  position: relative;
+}
+
+.paper-grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.28;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E");
+}

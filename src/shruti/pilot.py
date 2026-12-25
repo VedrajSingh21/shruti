@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -101,3 +102,40 @@ def import_draft(source: Path, target: Path) -> dict:
             dest.write_text(s.model_dump_json(indent=2), encoding="utf-8")
             n += 1
     return {"unapproved_written": n, "held_cases": held, "approved": 0}
+
+
+def validate_suite(source: Path) -> dict:
+    """Validate a suite JSON file (schema, assertions, held cases, and SHA-256 digest)."""
+    raw = source.read_bytes()
+    doc = json.loads(raw.decode("utf-8"))
+    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
+        raise ValueError("Suite must be a JSON object with a 'cases' list")
+    seen_ids: set[str] = set()
+    eligible_cases = 0
+    eligible_sentences = 0
+    held_cases: list[str] = []
+    for c in doc["cases"]:
+        cid = c.get("id")
+        if not cid or cid in seen_ids:
+            raise ValueError(f"Duplicate or missing case id: {cid}")
+        seen_ids.add(cid)
+        if cid == "P06" or str(c.get("review_status", "")).startswith("HOLD"):
+            held_cases.append(cid)
+            continue
+        a = assertions(c)
+        variants = {"baseline": c["baseline"], **c.get("variants", {})}
+        for rep, text in variants.items():
+            Sentence(case_id=cid, representation=rep, text=text, assertions=a, synthetic=True)
+            eligible_sentences += 1
+        eligible_cases += 1
+    return {
+        "valid": True,
+        "suite": doc.get("suite", source.stem),
+        "version": doc.get("version", "unversioned"),
+        "review_status": doc.get("review_status", "UNREVIEWED_DRAFT"),
+        "dataset_sha256": hashlib.sha256(raw).hexdigest(),
+        "total_cases": len(doc["cases"]),
+        "eligible_cases": eligible_cases,
+        "eligible_sentences": eligible_sentences,
+        "held_cases": held_cases,
+    }

@@ -238,12 +238,40 @@ nav a:hover {text-decoration:underline}
 .workflow .pill {margin-bottom:10px}
 .grid.four {grid-template-columns:repeat(4,minmax(0,1fr))}
 .table-wrap {overflow:auto}
+.mascot-bar {display:flex; align-items:center; gap:14px; background:var(--white); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-bottom:18px}
+.mascot-bar svg {width:48px; height:48px; flex:none; transition:transform .3s ease}
+.mascot-bar[data-state="generating"] svg, .mascot-bar[data-state="analyzing"] svg {animation:shruti-listen 2.2s ease-in-out infinite}
+.mascot-bar[data-state="mismatch"] svg {transform:rotate(-6deg)}
+.mascot-bar[data-state="review_needed"] svg {transform:rotate(6deg)}
+@keyframes shruti-listen {0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion: reduce) {
+    .mascot-bar svg, .mascot-bar[data-state="generating"] svg, .mascot-bar[data-state="analyzing"] svg {animation:none; transition:none}
+}
 :focus-visible {outline:3px solid var(--brown); outline-offset:4px}
 @media(max-width:900px) {header {position:static} .grid.four {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px) {nav {width:100%; gap:2px} nav a {font-size:13px; padding:8px 6px} .hero-panel {padding:18px} .workflow,.grid.four {grid-template-columns:1fr} .badge-private {font-size:11px}}
 """
 # Original code-native illustration, not a real or generated photograph.
 MASCOT = """<svg viewBox="0 0 80 80" role="img" aria-label="Shruti the myna bird"><path d="M15 56L6 61l15-22" fill="#292923"/><ellipse cx="38" cy="49" rx="24" ry="20" fill="#986443"/><path d="M20 53q12-16 29 2q-7 13-24 11" fill="#654b3a"/><path d="M24 52l13 7 7-8" stroke="#f5f0e7" stroke-width="5" fill="none"/><circle cx="51" cy="29" r="19" fill="#292923"/><path d="M63 26l14 6-14 6z" fill="#e4b343"/><circle cx="57" cy="27" r="6" fill="#e4b343"/><circle cx="58" cy="27" r="2.6" fill="#292923"/><path d="M34 66v7m12-7v7m-17 0h10m3 0h10" stroke="#e4b343" stroke-width="3" stroke-linecap="round"/></svg>"""
+
+_MASCOT_STATES = {
+    "idle": ("Idle", "Calm and attentive — ready for controlled testing."),
+    "generating": ("Generating speech", "Waiting for synthesis output."),
+    "analyzing": ("Analyzing", "Screening verbatim transcript against typed assertions."),
+    "pass": ("Automated pass", "Transcript matched typed assertions; human listening still required."),
+    "mismatch": ("Suspected mismatch", "Curious — transcript differed; inspect audio before concluding."),
+    "review_needed": ("Human review needed", "Attention on audio controls — blind listening pending."),
+    "completed": ("Experiment completed", "Human verdicts recorded for current runs."),
+}
+
+
+def mascot_widget(state: str = "idle", detail: str | None = None) -> str:
+    label, default_detail = _MASCOT_STATES.get(state, _MASCOT_STATES["idle"])
+    return (
+        f'<div class="mascot-bar" data-state="{esc(state)}">'
+        f'{MASCOT}<div><span class="pill">{esc(label)}</span>'
+        f'<p class="muted" style="margin:4px 0 0">{esc(detail or default_detail)}</p></div></div>'
+    )
 
 
 def esc(v) -> str:
@@ -254,6 +282,7 @@ NAVIGATION = (
     ("Research console", "/", "Overview"),
     ("Research library", "/corpus", "Corpus"),
     ("Experiment lab", "/lab", "Lab"),
+    ("Experiment runs", "/runs", "Runs"),
     ("Evidence report", "/results", "Results"),
     ("Research method", "/method", "Protocol"),
     ("Blind listening", "/blind", "Blind listening"),

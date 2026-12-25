@@ -117,6 +117,20 @@ def import_pilot(source: Path, target: Path = Path("private/sentences")):
     out(import_draft(source, target))
 
 
+@app.command("validate")
+def validate(
+    suite: Path = typer.Option(Path("datasets/pilot.json"), "--suite", help="Path to suite JSON"),
+):
+    """Validate a dataset suite schema, assertions, held cases, and SHA-256 hash."""
+    from .pilot import validate_suite
+
+    try:
+        out(validate_suite(suite))
+    except (ValueError, KeyError, OSError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2)
+
+
 @app.command("digest")
 def digest(path: Path):
     out({"sentence_sha256": sentence_digest(read_sentence(path))})

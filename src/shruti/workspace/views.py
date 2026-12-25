@@ -6,8 +6,8 @@ from ..console_view import MASCOT, esc
 from .service import REPRESENTATIONS
 
 STYLE = """
-:root{--paper:#f8f7f2;--card:#fffefa;--ink:#272b25;--muted:#646b61;--line:#e1e1d7;
---green:#244c38;--soft:#e4ece0;--gold:#e9c66e;--rust:#9a4d33}
+:root{--paper:#f5f0e7;--card:#fffcf5;--ink:#292923;--muted:#6b6458;--line:#ded2bc;
+--green:#986443;--soft:#f4e8c5;--gold:#e4b343;--rust:#986443}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);
 font:15px/1.6 system-ui,-apple-system,sans-serif}a{color:var(--green)}
 .shell{min-height:100vh;display:grid;grid-template-columns:242px minmax(0,1fr)}

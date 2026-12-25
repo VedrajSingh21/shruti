@@ -18,8 +18,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .console_view import esc, page
-from .dashboard import METHOD_VIEW, corpus_summary, corpus_view, result_view, results_summary
+from .console_view import esc, mascot_widget, page
+from .dashboard import (
+    METHOD_VIEW,
+    corpus_summary,
+    corpus_view,
+    markdown_report,
+    result_view,
+    results_summary,
+    run_detail_view,
+    runs_view,
+)
 from .experiment import confirmation, matched_report, run_one
 from .lab import eligible_pairs, lifetime_budget, plan_pair, read_pair, record_pair_review
 from .models import Review, RunSettings, Sentence
@@ -133,15 +142,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
 
+    def _drain_body(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return
+        if 0 < length <= self.max_request_size:
+            self.rfile.read(length)
+
     def _read_form(self):
         # A no-referrer policy can cause browsers to emit Origin: null on
         # form navigations. same-origin preserves a real local Origin without
         # leaking a referrer off-site. Match the exact validated Host.
         if not self._safe_host() or self.headers.get("Origin") != f"http://{self.headers['Host']}":
+            self._drain_body()
             return None
         if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+            self._drain_body()
             return None
         if not self.headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded"):
+            self._drain_body()
             return None
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -181,12 +201,34 @@ class Handler(BaseHTTPRequestHandler):
             return self._lab()
         if route == "/method":
             return self._send(page("Research method", METHOD_VIEW))
-        if route in ("/results", "/results.json"):
+        if route == "/runs":
+            with_store = Store(state.store_dir)
+            try:
+                return self._send(page("Experiment runs", runs_view(with_store)))
+            finally:
+                with_store.close()
+        if route.startswith("/runs/"):
+            rid = route.removeprefix("/runs/")
+            if len(rid) != 32 or not all(c in "0123456789abcdef" for c in rid):
+                return self._reject(404)
+            with_store = Store(state.store_dir)
+            try:
+                return self._send(page("Experiment runs", run_detail_view(with_store, rid)))
+            except LookupError:
+                return self._reject(404)
+            finally:
+                with_store.close()
+        if route in ("/results", "/results.json", "/report.md"):
             with_store = Store(state.store_dir)
             try:
                 report = results_summary(with_store)
                 if route == "/results.json":
                     return self._send(json.dumps(report, indent=2).encode(), typ="application/json")
+                if route == "/report.md":
+                    return self._send(
+                        markdown_report(report).encode("utf-8"),
+                        typ="text/markdown; charset=utf-8",
+                    )
                 return self._send(page("Evidence report", result_view(report)))
             finally:
                 with_store.close()
@@ -217,8 +259,9 @@ class Handler(BaseHTTPRequestHandler):
             rows = s.rows()
             stats = matched_report(s)
             num_audio = sum((s.audio / f"{r['run_id']}.wav").is_file() for r in rows)
-            top = f'<div class="eyebrow">Controlled speech research · Private workspace</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p><div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
-            top += '<div class="hero-panel"><h2>Research workspace</h2><p>Review the local corpus, run a controlled pilot and record independent listening. The API key remains in the local Python process.</p><a class="button" href="/corpus">View corpus</a> <a class="button" href="/results">View evidence</a> <a class="button" href="/method">Read protocol</a></div>'
+            m_state = "generating" if state.busy else ("review_needed" if num_audio and not stats["N"] else ("completed" if stats["N"] and not stats["unresolved"] else "idle"))
+            top = f'<div class="eyebrow">Controlled speech research · Private workspace</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p>{mascot_widget(m_state)}<div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
+            top += '<div class="hero-panel"><h2>Research workspace</h2><p>Review the local corpus, run a controlled pilot and record independent listening. The API key remains in the local Python process.</p><a class="button" href="/corpus">View corpus</a> <a class="button" href="/runs">View runs</a> <a class="button" href="/results">View evidence</a> <a class="button" href="/method">Read protocol</a></div>'
             if state.message:
                 top += f'<p class="notice" role="status">{esc(state.message)}</p>'
             try:

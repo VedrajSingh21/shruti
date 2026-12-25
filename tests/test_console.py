@@ -1,0 +1,39 @@
+import threading,re
+from pathlib import Path
+import httpx,pytest
+from shruti.web import Console,ConsoleState
+from shruti.models import Sentence
+from shruti.store import Store
+
+def make_pair(path):
+    path.mkdir();base=Sentence(case_id='P01',representation='baseline',text='आपकी किस्त सौ रुपये है।',assertions=[{'type':'currency','target_role':'installment','expected':'100','unit':'INR','anchors':['आपकी किस्त']}]);v=base.model_copy(update={'representation':'number_format','text':'आपकी किस्त ₹100 है।'})
+    for s in (base,v):(path/f'P01-{s.representation}.json').write_text(s.model_dump_json(),encoding='utf-8')
+@pytest.fixture
+def console(tmp_path):
+    files=tmp_path/'sentences';make_pair(files);state=ConsoleState(tmp_path/'evidence',files,{'SARVAM_TTS_MODEL':'fixture-model','SARVAM_TTS_VOICE':'fixture-voice'},True)
+    server=Console(0,state);t=threading.Thread(target=server.serve_forever,daemon=True);t.start();base=f'http://127.0.0.1:{server.server_port}'
+    with httpx.Client(base_url=base,follow_redirects=False,trust_env=False) as client:yield state,client,base
+    server.shutdown();server.server_close();t.join(timeout=2)
+
+def test_console_privacy_and_no_calls(console):
+    state,c,url=console
+    h=c.get('/');assert h.status_code==200 and 'No actual runs yet' not in h.text and 'Actual saved audio clips' in h.text
+    assert 'no-store' in h.headers['cache-control'];assert 'frame-ancestors' in h.headers['content-security-policy'];assert 'fixture-model' not in h.text
+    assert c.get('/',headers={'Host':'example.invalid'}).status_code==403
+    data={'api_key':'fixture-not-real-secret-123456','csrf':state.csrf}
+    assert c.post('/key',data=data).status_code==403
+    assert c.post('/key',data={**data,'csrf':'wrong'},headers={'Origin':url}).status_code==403
+    assert c.post('/key',data=data,headers={'Origin':url}).status_code==303
+    assert state.has_key();assert data['api_key'] not in c.get('/').text
+    assert c.post('/run',data={'csrf':state.csrf,'credits':'1000','free_only':'yes'},headers={'Origin':url}).status_code==303
+    s=Store(state.store_dir);assert not s.rows() and not s.db.execute('SELECT * FROM reservations').fetchall();s.close()
+    assert c.post('/clear-key',data={'csrf':state.csrf},headers={'Origin':url}).status_code==303;assert not state.has_key()
+
+def test_console_human_review_and_blind_page(console):
+    state,c,url=console
+    assert 'सौ रुपये' not in c.get('/blind').text
+    assert c.post('/review',data={'csrf':state.csrf,'reviewer':'fixture-reviewer','attest':'yes'},headers={'Origin':url}).status_code==303
+    from shruti.store import approved
+    b,v=state.read_pair();assert approved(b) and approved(v)
+    assert c.post('/reveal',data={'csrf':state.csrf,'run':'0'*32,'reviewer':'intruder'},headers={'Origin':url}).status_code==403
+    assert 'सौ रुपये' not in c.get('/blind').text

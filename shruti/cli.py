@@ -24,6 +24,12 @@ def get_key()->str:
     if not key.strip():raise ValueError('API key missing')
     return key
 
+@app.command('console')
+def console(port:int=8766,store_dir:Path=Path('private/evidence'),sentence_dir:Path=Path('private/sentences'),private_config:Path=Path('private/runtime.env'),allow_live:bool=typer.Option(False,'--allow-live')):
+    """Launch a private loopback-only console with no external browser requests."""
+    from .web import serve
+    serve(port,store_dir,sentence_dir,private_config,allow_live)
+
 @app.command('import-pilot')
 def import_pilot(source:Path,target:Path=Path('private/sentences')):
     """Import unapproved local draft; held identifiers are never emitted."""
@@ -109,6 +115,25 @@ def run_pair(baseline:Path,variant:Path,store_dir:Path=Path('private/evidence'),
             out({'pair_id':pair_id,'run_ids':ids,'next':'Listen without viewing expected values or ASR. Record heard text first.'})
         finally:api.close();store.close()
     except (ValueError,ProviderError) as e:typer.echo(str(e),err=True);raise typer.Exit(2)
+
+@app.command('control-recording')
+def control_recording(sentence:Path,recording:Path,truth:str,reviewer:str,store_dir:Path=Path('private/evidence'),consent_confirmed:bool=typer.Option(False,'--consent-confirmed'),free_credit_confirmed:bool=typer.Option(False,'--free-credit-confirmed')):
+    """Evaluate an existing consenting human recording, not generated speech."""
+    from .controls import run_control
+    if not free_credit_confirmed or not consent_confirmed:raise typer.BadParameter('Confirm consent and verified free credits first')
+    if recording.suffix.lower()!='.wav' or recording.stat().st_size>32*1024*1024:raise typer.BadParameter('Use a local WAV file under 32 MiB')
+    s=read_sentence(sentence);cap=int(os.getenv('SHRUTI_MAX_ASR_CALLS','0'))
+    if cap<1:raise typer.BadParameter('Set a bounded lifetime ASR call cap')
+    store=Store(store_dir);api=Sarvam(get_key())
+    try:out({'control_run_id':run_control(store,api,s,recording.read_bytes(),truth,reviewer,consent_confirmed,cap)})
+    finally:api.close();store.close()
+
+@app.command('controls-report')
+def controls_report(store_dir:Path=Path('private/evidence')):
+    from .controls import control_report
+    store=Store(store_dir)
+    try:out(control_report(store))
+    finally:store.close()
 
 @app.command('listen')
 def listen(run_id:str,reviewer:str,heard:str,store_dir:Path=Path('private/evidence')):

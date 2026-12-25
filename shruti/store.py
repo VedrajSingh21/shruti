@@ -50,6 +50,10 @@ class Store:
         self._has_run(run)
         if not reviewer.strip() or not heard.strip():raise ValueError('Reviewer and heard text are required')
         if not (self.audio/f'{run}.wav').is_file():raise ValueError('No completed audio')
+        review=self.db.execute('SELECT sentence_json FROM runs WHERE run_id=?',(run,)).fetchone()
+        sentence=json.loads(review[0]);author=(sentence.get('review') or {}).get('reviewer','')
+        if reviewer.strip().casefold()==str(author).strip().casefold():raise ValueError('Use a separate listener who has not reviewed the script')
+        if self.db.execute('SELECT 1 FROM human_reviews WHERE run_id=? AND reviewer=?',(run,reviewer)).fetchone():raise ValueError('Blind listening has already been recorded for this reviewer')
         with self.db:self.db.execute('INSERT INTO human_reviews(run_id,created,reviewer,heard) VALUES (?,?,?,?)',(run,utc(),reviewer,heard))
     def verdict(self,run:str,reviewer:str,verdict:str,note:str=''):
         if verdict not in ('human_verified_pass','human_confirmed_speech_failure','unresolved_evaluation','ambiguous_input'):raise ValueError('Unknown verdict')

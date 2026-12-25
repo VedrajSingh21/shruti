@@ -69,3 +69,11 @@ def test_llm_candidate_output_only():
         body=json.loads(r.content);assert r.url.path=='/v2/chat/completions' and body['model']=='fixture-chat-model'
         return httpx.Response(200,json={'choices':[{'message':{'content':json.dumps([{'representation':'number_format','text':'आपकी किस्त ₹100 है।'}])}}]})
     api=Sarvam('fixture-key',httpx.MockTransport(fake));items,_=api.propose_variants('आपकी किस्त सौ रुपये है।',[{'type':'currency','expected':'100'}],'fixture-chat-model');assert items[0]['representation']=='number_format';api.close()
+
+def test_controls_report_real_truth_and_duplicate_exclusion(tmp_path):
+    from shruti.controls import control_report
+    s=Store(tmp_path)
+    for truth,status,sha in [('correct','automated_pass','a'),('correct','suspected_mismatch','b'),('incorrect','automated_pass','c'),('incorrect','suspected_mismatch','d'),('incorrect','unresolved_evaluation','e'),('incorrect','suspected_mismatch','d')]:
+        r=s.start(fixture(),{'source':'mock_control'},'control','control');s.event(r,'control_truth',{'ground_truth':truth,'sha256':sha});s.event(r,'screen',{'status':status})
+    x=control_report(s);assert x['TP']==x['TN']==x['FP']==x['FN']==1 and x['unresolved_incorrect']==2
+    assert x['false_alarm_rate']==x['miss_rate']==.5;s.close()

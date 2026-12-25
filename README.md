@@ -35,6 +35,10 @@ shruti screen-text examples/installment-baseline.json 'आपकी किस्
 
 This is a manually supplied transcript, **not** generated speech or experimental evidence.
 
+### Private research console
+
+Use `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It shows real evidence counts, independent pilot review, blind listening and human judgment without revealing reference values in the listening workspace. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
+
 ### Private live experiment setup
 
 Receive actual beta access and model/voice configuration directly from Sarvam. Set `SARVAM_TTS_MODEL`, `SARVAM_TTS_VOICE` and (for candidate generation only) `SARVAM_CANDIDATE_MODEL` in a private environment, never commit or post them. Set `SARVAM_API_KEY` privately, or let the interactive CLI request it without echo and use it only in process memory. The `.env.example` lists variables, not values; it is not automatically loaded. Verify remaining free hackathon credits and that billing cannot incur a charge; set lifetime `SHRUTI_MAX_TTS_CALLS` and `SHRUTI_MAX_ASR_CALLS` for a conservative cap (the first pair needs 2 of each). Caps count reservations across the same SQLite store, including failed calls. Do not use a second store to defeat this budget. No purchase or top-up is needed or requested.
@@ -44,6 +48,8 @@ Receive actual beta access and model/voice configuration directly from Sarvam. S
 3. Once the free credit balance is verified, run `shruti run-pair private/baseline.json private/variant.json --free-credit-confirmed`. A pair returns IDs only and preserves raw evidence privately. Play the two `private/evidence/audio/<run_id>.wav` files in a standard audio player without looking at the expected values/ASR result. A separate listener should write exactly what they heard. The project does not automatically generate or fake human control recordings.
 4. `shruti listen RUN_ID REVIEWER 'heard verbatim text'` records the blind listening statement, `shruti reveal RUN_ID REVIEWER` reveals private evidence locally, and `shruti verdict RUN_ID REVIEWER human_verified_pass` (or `human_confirmed_speech_failure`, `unresolved_evaluation`, `ambiguous_input`) records their judgment. If listeners disagree, the run is unresolved. Never treat automated mismatch as a confirmed speech failure.
 5. `shruti report` summarizes only complete human-resolved pairs. For a confirmation, repeat `run-pair` with `--phase confirmation --pair-id SAME_ID` five times, interleaving baseline and variant, using unchanged text/settings, each with new synthesis. Reserve ten fresh TTS and ASR calls before confirmation; `shruti report --confirm-pair SAME_ID` gives the exact failure counts. Run IDs are never reused.
+
+For actual consenting human control recordings use `shruti control-recording` with an independently reviewed synthetic input, existing WAV file, verified correct/incorrect ground truth, consent and free-credit flags. `shruti controls-report` reports correct/incorrect resolved denominators, false alarms, missed errors, duplicates and unresolved controls. No synthetic recording is represented as a human control.
 
 See [research protocol](docs/protocol.md) for sampling, controls, limitations and publication boundaries.
 

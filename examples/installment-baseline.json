@@ -1,0 +1,1 @@
+{"case_id":"EX01","representation":"baseline","text":"आपकी किस्त सौ रुपये है।","assertions":[{"type":"currency","target_role":"current_installment","expected":"100","unit":"INR","anchors":["आपकी किस्त","आपकी किश्त","installment amount"]}],"synthetic":true,"review":null}

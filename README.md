@@ -1,2 +1,56 @@
-# shruti
-Evidence-first Indian-language speech correctness research harness | Sarvam Year-End Hackathon
+# Shruti (श्रुति)
+
+*A little bird that listens carefully.*
+
+Shruti is a research harness for measuring whether Indian-language synthesized speech preserves critical information across controlled changes in a script. It uses Sarvam's latest TTS model and Saaras verbatim transcription; deterministic typed extraction screens the transcript, and independent human listening determines whether the speech itself was correct. It is not a voice-agent product, a clinical tool, a speech certification service, or an accuracy claim about any model.
+
+**Current status:** implementation and offline regression suite; no live synthesis, independent listener results, or model-performance claims have been recorded in the public repository. The organizer's preview instructions and model/voice identifiers are private and not included. Audio, transcript evidence, reviewer records, private corpus, credentials, and run metadata are excluded from Git.
+
+## What the first implementation does
+
+- Same-content baseline/variant pairs with strict human approval bound to each exact sentence hash.
+- REST text-to-speech with an explicitly configured model and voice; fixed language, pace, pitch, loudness and WAV output. No fallback model, automatic retries or assumed free quota.
+- Saaras v4 in `verbatim` mode with no target-value prompting.
+- Optional configured Sarvam chat-model candidate text proposals (`shruti suggest`), separately budgeted and always unapproved until independent human review. No LLM-based truth verdict.
+- Typed screening of INR amounts and paise, dates (DD/MM/YYYY), explicit times, text identifiers with leading zeros, measurements, and independent acronym assertions. Unknown or ambiguous extraction stays unresolved.
+- Immutable unique run identifiers, SQLite evidence and a private per-run audio file plus digest, request IDs, warning metadata and call timing. All calls reserve bounded lifetime budget before execution, including failures. Human reviewers record what they heard before seeing the expected value or automated verdict.
+- Matched outcome report with human-resolved A/B/C/D counts and separate unresolved count. Five fresh baseline and five fresh variant runs support a strictly descriptive confirmation rule. This is not a statistical significance test.
+
+## Setup (Python 3.11+)
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -e '.[dev]'
+pytest -q
+shruti --help
+```
+
+Start with a text-only demonstration that makes no network request:
+
+```bash
+shruti screen-text examples/installment-baseline.json 'आपकी किस्त सौ रुपये है।'
+```
+
+This is a manually supplied transcript, **not** generated speech or experimental evidence.
+
+### Private live experiment setup
+
+Receive actual beta access and model/voice configuration directly from Sarvam. Set `SARVAM_TTS_MODEL`, `SARVAM_TTS_VOICE` and (for candidate generation only) `SARVAM_CANDIDATE_MODEL` in a private environment, never commit or post them. Set `SARVAM_API_KEY` privately, or let the interactive CLI request it without echo and use it only in process memory. The `.env.example` lists variables, not values; it is not automatically loaded. Verify remaining free hackathon credits and that billing cannot incur a charge; set lifetime `SHRUTI_MAX_TTS_CALLS` and `SHRUTI_MAX_ASR_CALLS` for a conservative cap (the first pair needs 2 of each). Caps count reservations across the same SQLite store, including failed calls. Do not use a second store to defeat this budget. No purchase or top-up is needed or requested.
+
+1. Generate one baseline and one variant JSON **with identical typed assertions** and independently verify the Hindi phrases, expected values and role labels. Keep actual pilot data private. `shruti import-pilot <private-draft.json>` imports an unapproved draft and excludes held identifiers. Never use real OTPs, account identifiers, personal data or medical instructions.
+2. An independent fluent human reviewer, not this software, runs `shruti review-sentence examples/installment-baseline.json reviewer-alias private/baseline.json` (and likewise for the variant). If corrections are necessary, update and re-review. The review record is a self-attestation, not a cryptographic identity proof; project maintainers must verify it is genuine.
+3. Once the free credit balance is verified, run `shruti run-pair private/baseline.json private/variant.json --free-credit-confirmed`. A pair returns IDs only and preserves raw evidence privately. Play the two `private/evidence/audio/<run_id>.wav` files in a standard audio player without looking at the expected values/ASR result. A separate listener should write exactly what they heard. The project does not automatically generate or fake human control recordings.
+4. `shruti listen RUN_ID REVIEWER 'heard verbatim text'` records the blind listening statement, `shruti reveal RUN_ID REVIEWER` reveals private evidence locally, and `shruti verdict RUN_ID REVIEWER human_verified_pass` (or `human_confirmed_speech_failure`, `unresolved_evaluation`, `ambiguous_input`) records their judgment. If listeners disagree, the run is unresolved. Never treat automated mismatch as a confirmed speech failure.
+5. `shruti report` summarizes only complete human-resolved pairs. For a confirmation, repeat `run-pair` with `--phase confirmation --pair-id SAME_ID` five times, interleaving baseline and variant, using unchanged text/settings, each with new synthesis. Reserve ten fresh TTS and ASR calls before confirmation; `shruti report --confirm-pair SAME_ID` gives the exact failure counts. Run IDs are never reused.
+
+See [research protocol](docs/protocol.md) for sampling, controls, limitations and publication boundaries.
+
+## Repository boundaries
+
+This repository deliberately does not contain beta names, preview URLs, participant credentials, borrowed voices, private provider configuration, unreviewed pilot materials, or audio. Do not share restricted beta materials. Follow organizer terms before releasing any results, clips, logs or settings; use the public wording “Sarvam's latest TTS model.” All claims must distinguish synthetic test fixtures, automated transcript screens, and human-reviewed actual speech.
+
+## License
+
+MIT for this repository's original code. Third-party service terms and model/audio rights are separate.

@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+private/
+artifacts/
+*.sqlite*
+*.wav
+*.mp3
+*.flac
+__pycache__/
+.pytest_cache/
+.venv/
+*.egg-info/
+build/
+dist/

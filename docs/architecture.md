@@ -69,3 +69,10 @@ provider experiments and independent listening continue in the research console.
 - `web/src/components/Platform.jsx`: dashboard, Hub, Anatomy, Comparison and acoustic stress analysis. No public backend or remote audio upload.
 
 Studio is loopback-only on 8766, optional process-scoped passphrase lock. The separately started research console on 8767 retains verified credit caps, exact review, blind listening, and real provider evidence. No key is saved in project/Hub data or shipped to React.
+
+## User journey and frontend organization
+
+- WorkspaceShell groups project, voice-engineering and reliability research tools; URL hash routes are view-only navigation, and desktop/mobile navigation is responsive.
+- OverviewDashboard renders real local counts and a goal-directed first-run path. Explicit example creation via `/api/hub/demo` generates original non-speech calibration fixtures, saves them with separate labels and reuses exact digests on repeat.
+- ProjectsPanel uses same-origin JSON project/case/check endpoints to operate the existing private WorkspaceDB, while preserving the old HTML entry points.
+- Public `docs/` includes a role-selectable walkthrough, fixed scripted demo and local launch instructions. The public page cannot access any private data and does not claim real model measurements.

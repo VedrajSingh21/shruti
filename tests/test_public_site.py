@@ -1,5 +1,7 @@
 """Keep the hackathon-facing website independent from private research sessions."""
 
+import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -48,3 +50,29 @@ def test_site_is_static_and_local_assets_exist():
     ):
         assert forbidden not in script
     assert "textContent" in script
+    assert {
+        "role-engineer",
+        "role-researcher",
+        "role-developer",
+        "journey-title",
+        "windows-setup",
+        "unix-setup",
+    } <= page.ids
+    assert "navigator.clipboard.writeText" in script
+
+
+def test_public_acoustic_demo_matches_actual_calibration_measurements():
+    from shruti.acoustics import analyze_wav
+    from shruti.workspace.demo import SIGNALS, calibration_signal
+
+    path = Path(__file__).resolve().parents[1] / "docs" / "assets" / "acoustic-demo.js"
+    source = path.read_text(encoding="utf-8")
+    examples = json.loads(re.search(r"const ACOUSTIC_EXAMPLES = (.+);", source).group(1))
+    assert len(examples) == len(SIGNALS) == 2
+    for example, (_, hz, gap) in zip(examples, SIGNALS):
+        actual = analyze_wav(calibration_signal(hz, gap))
+        assert example["duration"] == actual["duration_seconds"]
+        assert example["pitch"] == actual["metrics"]["median_pitch_hz"]
+        assert example["pause"] == actual["metrics"]["mean_pause_seconds"]
+        assert example["level"] == actual["metrics"]["rms_dbfs"]
+    assert "not speech or model performance" in source

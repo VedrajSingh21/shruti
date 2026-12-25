@@ -8,6 +8,18 @@ Shruti is a private, local-first Voice AI engineering and research platform. It 
 
 **Current implementation:** four working pillars in React/Python/SQLite, plus the separately gated Sarvam research console. The local workflow does not require credentials or paid services. No actual provider performance or verified human listening results are claimed by the repository. Organizer-private settings and preview materials are excluded.
 
+## First-time user journey
+
+1. Open the [public website](https://vedrajsingh21.github.io/shruti/) and choose the workflow for voice engineering, speech research or application development.
+2. Run the local full-stack Studio. Overview shows actual workspace counts, the three-step guide and recent recordings.
+3. Start with a recording in Shruti Hub or select **Explore an example** to create two labelled non-speech calibration signals locally. They are artificial engineering fixtures, not human speech or provider output; repeating the action reuses the same demo dataset.
+4. Inspect waveform, pitch, spectrum and candidate regions in Voice Anatomy. Add real consenting recordings, annotations and acoustic profiles when appropriate.
+5. Compare two saved recordings or a measured reference in Comparison Lab, or analyze repeated recordings in Voice Stress Lab, then export reproducible reports.
+6. Projects lets you create private draft test libraries, define critical fields and compare supplied scripts/transcripts directly in the React workspace. Reliability Benchmark retains the synthetic pilot.
+7. For actual speech research, open the separately gated console on port 8767 only when ready to verify free API credits and human review.
+
+The responsive workspace navigation groups tools by purpose. Shareable hash routes select a view, not private audio or credentials; the public site has a role-selectable tour, real measurements of non-speech calibration fixtures, a written reliability example and no private backend.
+
 ## Four core pillars
 
 | Pillar | Implemented local workflow |
@@ -58,7 +70,7 @@ cd shruti
 
 For an existing clone, stop the running server, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`.
 
-Open **http://127.0.0.1:8766/**. The launcher builds the React frontend when Node.js/npm is installed, then serves it together with the Python API on one loopback origin. The dashboard links all four pillars. Start in Shruti Hub: create a dataset, upload a consenting PCM WAV (or explicitly record from the microphone), inspect it in Voice Anatomy, save a measured acoustic profile, and compare two references in Comparison Lab. The original Voice Stress Lab reliability tests remain available. Select an eligible draft case, use a baseline/variation or paste fictional text, confirm the fictional-data checkbox, and run the typed offline check. The result and history persist in `private/workspace.sqlite3`. The Runs & Audio tab reads the separate local evidence ledger and plays actual saved clips only, while the report downloads the real aggregate. Choose **My projects** for the existing editable project library. No model or key prompt appears. Use `run_shruti.bat --html` or `sh run_shruti.sh --html` to use the Python project library without Node.js.
+Open **http://127.0.0.1:8766/**. The launcher builds the React frontend when Node.js/npm is installed, then serves it together with the Python API on one loopback origin. The dashboard links all four pillars. Start in Shruti Hub: create a dataset, upload a consenting PCM WAV (or explicitly record from the microphone), inspect it in Voice Anatomy, save a measured acoustic profile, and compare two references in Comparison Lab. The original Voice Stress Lab reliability tests remain available. Select an eligible draft case, use a baseline/variation or paste fictional text, confirm the fictional-data checkbox, and run the typed offline check. The result and history persist in `private/workspace.sqlite3`. The Runs & Audio tab reads the separate local evidence ledger and plays actual saved clips only, while the report downloads the real aggregate. Choose **Projects** for the integrated editable test library. No model or key prompt appears. Use `run_shruti.bat --html` or `sh run_shruti.sh --html` to use the Python project library without Node.js.
 
 For frontend development, `npm --prefix web ci` then `npm --prefix web run dev` opens a design-only Vite preview. It intentionally cannot mutate local evidence. To exercise the real checker, run `npm --prefix web run build` then `shruti workspace --frontend web/dist`. Do not relax Host/Origin/CSRF checks or expose the local server to the internet.
 
@@ -111,7 +123,7 @@ See [research protocol](docs/protocol.md) for sampling, controls, limitations an
 
 ## Public project website
 
-The static, responsive project page is in `docs/index.html`. It contains an offline illustrative example only: no real API requests, private settings, raw evidence or credentials. Preview locally with `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then visit `http://127.0.0.1:8080/`. To publish using GitHub Pages, choose **Deploy from a branch**, `main`, `/docs` in repository Settings → Pages. Do not publish `private/`, expose the live local console, or put an API key in static files. The local research console is the only browser interface for actual experiments; Studio is the offline product workspace. Do not expose either local server publicly.
+The static, responsive project page is in `docs/index.html`. It contains a role-specific walkthrough, a fixed fictional written example and measured non-speech calibration signals only: no real API requests, private settings, raw speech evidence or credentials. Preview locally with `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then visit `http://127.0.0.1:8080/`. To publish using GitHub Pages, choose **Deploy from a branch**, `main`, `/docs` in repository Settings → Pages. Do not publish `private/`, expose the live local console, or put an API key in static files. The local research console is the only browser interface for actual experiments; Studio is the offline product workspace. Do not expose either local server publicly.
 
 ## Build order
 

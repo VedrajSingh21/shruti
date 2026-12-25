@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="Shruti the myna">
+  <path d="M15 56L6 61l15-22" fill="#292923"/>
+  <ellipse cx="38" cy="49" rx="24" ry="20" fill="#986443"/>
+  <path d="M20 53q12-16 29 2q-7 13-24 11" fill="#654b3a"/>
+  <path d="M24 52l13 7 7-8" stroke="#f5f0e7" stroke-width="5" fill="none"/>
+  <circle cx="51" cy="29" r="19" fill="#292923"/>
+  <path d="M63 26l14 6-14 6z" fill="#e4b343"/>
+  <circle cx="57" cy="27" r="6" fill="#e4b343"/>
+  <circle cx="58" cy="27" r="2.6" fill="#292923"/>
+  <path d="M34 66v7m12-7v7m-17 0h10m3 0h10" stroke="#e4b343" stroke-width="3" stroke-linecap="round"/>
+</svg>

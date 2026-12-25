@@ -67,6 +67,10 @@ For actual consenting human control recordings use `shruti control-recording` wi
 
 See [research protocol](docs/protocol.md) for sampling, controls, limitations and publication boundaries.
 
+## Public project website
+
+The static, responsive project page is in `docs/index.html`. It contains an offline illustrative example only: no real API requests, private settings, raw evidence or credentials. Preview locally with `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then visit `http://127.0.0.1:8080/`. To publish using GitHub Pages, choose **Deploy from a branch**, `main`, `/docs` in repository Settings → Pages. Do not publish `private/`, expose the live local console, or put an API key in static files. The local research console is the only browser interface for actual experiments.
+
 ## Repository layout
 
 ```text

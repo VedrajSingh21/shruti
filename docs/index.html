@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Shruti is an evidence-first research harness for critical information preservation in Indian-language synthesized speech.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Shruti — Listen carefully</title>
+  <link rel="icon" href="assets/myna.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script defer src="assets/demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <a class="brand" href="#"><img src="assets/myna.svg" alt="" width="48" height="48"><span>Shruti <small>श्रुति</small></span></a>
+    <nav aria-label="Main navigation">
+      <a href="#problem">The problem</a><a href="#method">Method</a><a href="#example">Example</a><a href="#evidence">Evidence</a>
+    </nav>
+    <a class="repo" href="https://github.com/VedrajSingh21/shruti">GitHub ↗</a>
+  </header>
+  <main id="main">
+    <section class="hero wrap">
+      <div>
+        <p class="eyebrow"><span class="dot"></span> Research in progress · Sarvam Year-End Hackathon</p>
+        <h1>Listen carefully.<br><em>Preserve what matters.</em></h1>
+        <p class="intro">An evidence-first way to test whether synthesized Indian-language speech preserves numbers, dates, units and other critical information.</p>
+        <div class="actions"><a class="button" href="#example">Explore a controlled example</a><a class="link" href="#method">How it works ↓</a></div>
+      </div>
+      <aside class="hero-card" aria-label="Research illustration">
+        <div class="illustration"><img src="assets/myna.svg" alt="Shruti, the little myna bird" width="190" height="190"></div>
+        <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p class="illustration-caption">A little bird that listens carefully.</p>
+        <span class="tag">SYNTHETIC EXAMPLE · NOT AUDIO EVIDENCE</span>
+      </aside>
+    </section>
+    <section id="problem" class="wrap section">
+      <div class="section-heading"><p class="eyebrow">01 / The problem</p><h2>A different format.<br>The same meaning.</h2></div>
+      <p class="section-lede">A single incorrectly spoken digit can change a payment amount, reference number or appointment time. Shruti checks controlled variations of a script instead of assuming synthesized speech is correct.</p>
+      <div class="card-grid">
+        <article><span class="index">01</span><h3>Amounts</h3><p>Preserve exact currency and subunits.</p></article>
+        <article><span class="index">02</span><h3>Dates &amp; times</h3><p>Preserve explicit day, month and time.</p></article>
+        <article><span class="index">03</span><h3>Identifiers</h3><p>Preserve character sequences and leading zeros.</p></article>
+      </div>
+    </section>
+    <section id="method" class="section band">
+      <div class="wrap">
+        <p class="eyebrow">02 / Research pipeline</p>
+        <h2>From a controlled script to independent judgment.</h2>
+        <ol class="pipeline">
+          <li><b>01</b><h3>Prepare</h3><p>Match the baseline and variant; review the intended facts.</p></li>
+          <li><b>02</b><h3>Synthesize</h3><p>Use Sarvam's latest TTS model with fixed settings.</p></li>
+          <li><b>03</b><h3>Screen</h3><p>Use verbatim transcription and typed comparison.</p></li>
+          <li><b>04</b><h3>Listen</h3><p>Independent listeners record what they hear first.</p></li>
+          <li><b>05</b><h3>Verify</h3><p>Repeat suspected regressions and report exact counts.</p></li>
+        </ol>
+        <p class="note">A transcript mismatch is a signal to investigate, not proof of a speech error.</p>
+      </div>
+    </section>
+    <section id="example" class="wrap section">
+      <p class="eyebrow">03 / Interactive example</p>
+      <h2>Can the meaning survive?</h2>
+      <p class="section-lede">This public example uses a fixed fictional installment of INR 100. Switch the written representation and reveal the expected value. It makes no API requests and is not measured model performance.</p>
+      <div class="demo">
+        <div class="demo-tabs" role="group" aria-label="Text representation">
+          <button type="button" id="baseline" aria-pressed="true">Baseline</button>
+          <button type="button" id="variant" aria-pressed="false">Number format</button>
+        </div>
+        <p class="script-label">SYNTHETIC SCRIPT</p>
+        <p id="script-text" lang="hi" class="script">आपकी किस्त सौ रुपये है।</p>
+        <button type="button" class="button" id="reveal" aria-expanded="false" aria-controls="expected">Reveal expected meaning</button>
+        <div id="expected" hidden aria-live="polite"><strong>INR 100</strong><span>Current installment · exact target</span></div>
+        <noscript><p>Baseline: आपकी किस्त सौ रुपये है। Variant: आपकी किस्त ₹100 है। Expected: INR 100.</p></noscript>
+      </div>
+    </section>
+    <section id="evidence" class="wrap section evidence">
+      <div><p class="eyebrow">04 / Results</p><h2>Evidence before claims.</h2><p class="section-lede">The public report has no published live performance findings yet. Human-resolved pairs, actual evaluator controls and descriptive confirmation counts will guide any conclusions.</p></div>
+      <div class="status-card"><span class="pill">Research in progress</span><h3>Private research console</h3><p>Actual API requests, raw audio, transcripts, settings and keys stay in the local workspace. This website contains no backend API, credentials or private preview material.</p><a class="link" href="https://github.com/VedrajSingh21/shruti#setup-python-311">Run the project locally ↗</a></div>
+    </section>
+    <footer class="wrap footer"><span>Shruti · Open-source research harness</span><a href="https://github.com/VedrajSingh21/shruti">Source and protocol ↗</a><span>MIT · Built by Vedraj Singh</span></footer>
+  </main>
+</body>
+</html>

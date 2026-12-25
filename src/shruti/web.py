@@ -259,7 +259,15 @@ class Handler(BaseHTTPRequestHandler):
             rows = s.rows()
             stats = matched_report(s)
             num_audio = sum((s.audio / f"{r['run_id']}.wav").is_file() for r in rows)
-            m_state = "generating" if state.busy else ("review_needed" if num_audio and not stats["N"] else ("completed" if stats["N"] and not stats["unresolved"] else "idle"))
+            m_state = (
+                "generating"
+                if state.busy
+                else (
+                    "review_needed"
+                    if num_audio and not stats["N"]
+                    else ("completed" if stats["N"] and not stats["unresolved"] else "idle")
+                )
+            )
             top = f'<div class="eyebrow">Controlled speech research · Private workspace</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p>{mascot_widget(m_state)}<div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
             top += '<div class="hero-panel"><h2>Research workspace</h2><p>Review the local corpus, run a controlled pilot and record independent listening. The API key remains in the local Python process.</p><a class="button" href="/corpus">View corpus</a> <a class="button" href="/runs">View runs</a> <a class="button" href="/results">View evidence</a> <a class="button" href="/method">Read protocol</a></div>'
             if state.message:

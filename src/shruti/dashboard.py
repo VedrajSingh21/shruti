@@ -112,7 +112,11 @@ def _pct(val: float | None) -> str:
 
 def result_view(report: dict) -> str:
     m, c = report["screening"], report["controls"]
-    mascot_state = "completed" if m["N"] and not m["unresolved"] else ("review_needed" if report["completed_tts"] and not m["N"] else "idle")
+    mascot_state = (
+        "completed"
+        if m["N"] and not m["unresolved"]
+        else ("review_needed" if report["completed_tts"] and not m["N"] else "idle")
+    )
     text = (
         '<div class="eyebrow">Workspace / results</div><h1>Evidence, not assumptions.</h1>'
         '<p class="lede">Aggregate results from actual saved local records. A transcript discrepancy alone does not establish a speech error.</p>'
@@ -192,12 +196,12 @@ def runs_view(store: Store) -> str:
         )
         text += (
             f'<tr><td><a href="/runs/{esc(rid)}"><code>{esc(rid[:10])}</code></a></td>'
-            f'<td>{esc(r["case_id"])}</td>'
-            f'<td>{esc(r["representation"])}</td>'
-            f'<td>{esc(r["phase"])}</td>'
+            f"<td>{esc(r['case_id'])}</td>"
+            f"<td>{esc(r['representation'])}</td>"
+            f"<td>{esc(r['phase'])}</td>"
             f'<td><span class="pill">{esc(screen_status or "pending")}</span></td>'
-            f'<td>{esc(verdict)}</td>'
-            f'<td>{audio_cell}</td></tr>'
+            f"<td>{esc(verdict)}</td>"
+            f"<td>{audio_cell}</td></tr>"
         )
     text += "</tbody></table></div></section>"
     return text
@@ -222,11 +226,15 @@ def run_detail_view(store: Store, run_id: str) -> str:
     m_state = (
         "completed"
         if verdict
-        else ("mismatch" if screen_status == "suspected_mismatch" else ("pass" if screen_status == "automated_pass" else "idle"))
+        else (
+            "mismatch"
+            if screen_status == "suspected_mismatch"
+            else ("pass" if screen_status == "automated_pass" else "idle")
+        )
     )
     text = (
         f'<a href="/runs">← All runs</a><div class="eyebrow" style="margin-top:12px">Run {esc(run_id)}</div>'
-        f'<h1>{esc(r["case_id"])} · {esc(r["representation"])}</h1>'
+        f"<h1>{esc(r['case_id'])} · {esc(r['representation'])}</h1>"
         + mascot_widget(m_state)
         + f'<section class="card"><h2>Input &amp; metadata</h2>'
         f'<div class="script">{esc(sentence.get("text", ""))}</div>'
@@ -252,9 +260,9 @@ def run_detail_view(store: Store, run_id: str) -> str:
         for res in scr.get("results", []):
             a = res["assertion"]
             text += (
-                f'<p><strong>{esc(a["target_role"])}</strong> ({esc(a["type"])}) — '
-                f'Expected: <code>{esc(a["expected"])} {esc(a.get("unit") or "")}</code> · '
-                f'Observed: <code>{esc(res.get("observed"))}</code> · '
+                f"<p><strong>{esc(a['target_role'])}</strong> ({esc(a['type'])}) — "
+                f"Expected: <code>{esc(a['expected'])} {esc(a.get('unit') or '')}</code> · "
+                f"Observed: <code>{esc(res.get('observed'))}</code> · "
                 f'<span class="pill">{esc(res["status"])}</span><br>'
                 f'<span class="muted">{esc(res["detail"])}</span></p>'
             )
@@ -271,7 +279,7 @@ def run_detail_view(store: Store, run_id: str) -> str:
         text += '<p class="notice">No human listening recorded yet. Use <a href="/blind">Blind listening</a>.</p>'
     else:
         for created, reviewer, heard, v, note in reviews:
-            text += f'<p><strong>{esc(reviewer)}</strong> ({esc(created)}): heard <code>{esc(heard)}</code> → <strong>{esc(v or "listening only")}</strong> {esc(note or "")}</p>'
+            text += f"<p><strong>{esc(reviewer)}</strong> ({esc(created)}): heard <code>{esc(heard)}</code> → <strong>{esc(v or 'listening only')}</strong> {esc(note or '')}</p>"
     text += "</section>"
     return text
 

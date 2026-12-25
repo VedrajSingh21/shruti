@@ -258,9 +258,18 @@ _MASCOT_STATES = {
     "idle": ("Idle", "Calm and attentive — ready for controlled testing."),
     "generating": ("Generating speech", "Waiting for synthesis output."),
     "analyzing": ("Analyzing", "Screening verbatim transcript against typed assertions."),
-    "pass": ("Automated pass", "Transcript matched typed assertions; human listening still required."),
-    "mismatch": ("Suspected mismatch", "Curious — transcript differed; inspect audio before concluding."),
-    "review_needed": ("Human review needed", "Attention on audio controls — blind listening pending."),
+    "pass": (
+        "Automated pass",
+        "Transcript matched typed assertions; human listening still required.",
+    ),
+    "mismatch": (
+        "Suspected mismatch",
+        "Curious — transcript differed; inspect audio before concluding.",
+    ),
+    "review_needed": (
+        "Human review needed",
+        "Attention on audio controls — blind listening pending.",
+    ),
     "completed": ("Experiment completed", "Human verdicts recorded for current runs."),
 }
 

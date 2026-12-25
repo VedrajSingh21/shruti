@@ -1,9 +1,9 @@
-from pathlib import Path
 import pytest
 from typer.testing import CliRunner
+
 from shruti.cli import app
 from shruti.models import Sentence
-from shruti.starter import prepare_pair,write_runtime_config
+from shruti.starter import prepare_pair, write_runtime_config
 from shruti.web import private_config
 
 
@@ -11,7 +11,9 @@ def test_setup_seeds_unapproved_public_example_and_preserves_existing(tmp_path):
     private = tmp_path / "private"
     directory = private / "sentences"
     config = private / "runtime.env"
-    result = CliRunner().invoke(app, ["setup-local", "--sentence-dir", str(directory), "--config-path", str(config)])
+    result = CliRunner().invoke(
+        app, ["setup-local", "--sentence-dir", str(directory), "--config-path", str(config)]
+    )
     assert result.exit_code == 0 and '"created": 2' in result.stdout
     base = directory / "P01-baseline.json"
     variant = directory / "P01-number_format.json"
@@ -45,3 +47,17 @@ def test_configuration_only_accepts_identifiers_and_never_overwrites(tmp_path):
     with pytest.raises(FileExistsError):
         write_runtime_config(config, "changed", "sample")
     assert private_config(config) == values
+
+
+def test_cli_json_handles_legacy_windows_encoding(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from shruti import cli
+
+    rendered = []
+    monkeypatch.setattr(cli.sys, "stdout", SimpleNamespace(encoding="cp1252"))
+    monkeypatch.setattr(cli.typer, "echo", rendered.append)
+    cli.out({"transcript": "आपकी किस्त सौ रुपये है।"})
+    assert rendered[0].isascii()
+    assert json.loads(rendered[0])["transcript"] == "आपकी किस्त सौ रुपये है।"

@@ -3,240 +3,493 @@
 Start privately with `shruti console --private-config private/runtime.env`.
 The console never sends or displays credentials, and does not expose a public server.
 """
+
 from __future__ import annotations
-from dataclasses import dataclass,field
-from decimal import Decimal,InvalidOperation
-from html import escape
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+
+import json
+import os
+import secrets
+import threading
+import time
+import uuid
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs,urlsplit
-import json,os,secrets,threading,time,uuid
-from .experiment import matched_report,run_one
-from .models import Review,RunSettings,Sentence
-from .provider import Sarvam,ProviderError
-from .store import Store,approved,sentence_digest,utc
+from urllib.parse import parse_qs, urlsplit
 
-_CONFIG={'SARVAM_TTS_MODEL','SARVAM_TTS_VOICE','SARVAM_CANDIDATE_MODEL','SHRUTI_MAX_TTS_CALLS','SHRUTI_MAX_ASR_CALLS','SHRUTI_MAX_LLM_CALLS'}
+from .console_view import esc, page
+from .experiment import matched_report, run_one
+from .models import Review, RunSettings, Sentence
+from .provider import ProviderError, Sarvam
+from .store import Store, approved, sentence_digest, utc
 
-def private_config(path:Path)->dict[str,str]:
-    vals={k:os.environ[k] for k in _CONFIG if k in os.environ}
+_CONFIG = {
+    "SARVAM_TTS_MODEL",
+    "SARVAM_TTS_VOICE",
+    "SARVAM_CANDIDATE_MODEL",
+    "SHRUTI_MAX_TTS_CALLS",
+    "SHRUTI_MAX_ASR_CALLS",
+    "SHRUTI_MAX_LLM_CALLS",
+}
+
+
+def private_config(path: Path) -> dict[str, str]:
+    vals = {k: os.environ[k] for k in _CONFIG if k in os.environ}
     if path.is_file():
-        for line in path.read_text(encoding='utf-8').splitlines():
-            if not line.strip() or line.lstrip().startswith('#'):continue
-            k,sep,v=line.partition('=')
-            if sep and k.strip() in _CONFIG:vals[k.strip()]=v.strip().strip('"\'')
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            k, sep, v = line.partition("=")
+            if sep and k.strip() in _CONFIG:
+                vals[k.strip()] = v.strip().strip("\"'")
     return vals
 
-STYLE='''
-:root{--paper:#f5f0e7;--white:#fffcf5;--ink:#292923;--muted:#6b6458;--brown:#986443;--gold:#e4b343;--line:#ded2bc}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif}header{border-bottom:1px solid var(--line);padding:20px max(20px,calc((100vw - 1120px)/2));display:flex;gap:15px;align-items:center}header svg{width:56px;height:56px;flex:none}header strong{font:700 23px Georgia,serif}header small{display:block;color:var(--muted)}main{max-width:1120px;margin:auto;padding:35px 20px 70px}h1{font:500 clamp(32px,5vw,56px)/1.02 Georgia,serif;letter-spacing:-.02em;margin:7px 0 12px}h2{font:500 25px Georgia,serif;margin:0 0 12px}h3{font-size:16px;margin:8px 0}p{margin:8px 0 14px}.eyebrow{font-size:12px;letter-spacing:.14em;font-weight:700;text-transform:uppercase;color:var(--brown)}.lede{color:var(--muted);max-width:670px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:23px 0}.metric,.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:20px}.metric b{font:500 36px Georgia,serif;display:block}.metric span,.muted{color:var(--muted);font-size:14px}.card{margin-top:18px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.script{padding:14px;border-radius:9px;background:var(--paper);border:1px solid var(--line);font-size:20px;min-height:75px}.pill{display:inline-block;background:#f4e8c5;color:#563b14;font-size:12px;padding:4px 10px;border-radius:20px}.ok{background:#e4eddb;color:#38512c}.error{background:#f8e4d9;border:1px solid #b95c44;padding:10px;border-radius:9px}.notice{background:#eee6d9;padding:12px;border-left:3px solid var(--brown)}label{display:block;margin:12px 0 5px;font-weight:600;font-size:14px}input[type=text],input[type=password],textarea,select{width:100%;font:inherit;color:var(--ink);background:white;border:1px solid var(--line);padding:10px;border-radius:8px}textarea{min-height:85px}button,a.button{display:inline-block;background:var(--ink);color:white;border:0;border-radius:8px;padding:10px 15px;text-decoration:none;cursor:pointer;font:600 14px system-ui;margin:9px 0}button.secondary{background:var(--brown)}button:disabled{opacity:.45;cursor:not-allowed}a{color:var(--brown)}audio{width:100%;max-width:400px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.foot{margin-top:30px;color:var(--muted);font-size:13px}.checks label{font-weight:400;display:flex;align-items:flex-start;gap:8px}.checks input{margin-top:6px} @media(max-width:680px){.row,.grid{grid-template-columns:1fr}.card{padding:15px}main{padding:25px 12px}header{padding:15px}.script{font-size:18px}table{font-size:12px}}
-'''
-# Original code-native illustration, not a real or generated photograph.
-MASCOT='''<svg viewBox="0 0 80 80" role="img" aria-label="Shruti the myna bird"><path d="M15 56L6 61l15-22" fill="#292923"/><ellipse cx="38" cy="49" rx="24" ry="20" fill="#986443"/><path d="M20 53q12-16 29 2q-7 13-24 11" fill="#654b3a"/><path d="M24 52l13 7 7-8" stroke="#f5f0e7" stroke-width="5" fill="none"/><circle cx="51" cy="29" r="19" fill="#292923"/><path d="M63 26l14 6-14 6z" fill="#e4b343"/><circle cx="57" cy="27" r="6" fill="#e4b343"/><circle cx="58" cy="27" r="2.6" fill="#292923"/><path d="M34 66v7m12-7v7m-17 0h10m3 0h10" stroke="#e4b343" stroke-width="3" stroke-linecap="round"/></svg>'''
-
-def esc(v)->str:return escape(str(v),quote=True)
-def page(title:str,body:str)->bytes:
-    return (f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} · Shruti</title><style>{STYLE}</style><header>{MASCOT}<div><strong>Shruti · श्रुति</strong><small>A little bird that listens carefully.</small></div></header><main>{body}<p class="foot">Private research console · No claimed performance results until human evidence is recorded · No external fonts or trackers</p></main></html>').encode()
 
 @dataclass
 class ConsoleState:
-    store_dir:Path
-    sentence_dir:Path
-    config:dict[str,str]
-    allow_live:bool=False
-    csrf:str=field(default_factory=lambda:secrets.token_urlsafe(32))
-    key:str|None=field(default=None,repr=False)
-    key_deadline:float=0.0
-    busy:bool=False
-    message:str=''
-    lock:threading.Lock=field(default_factory=threading.Lock,repr=False)
-    def has_key(self)->bool:
-        if self.key is not None and time.monotonic()>=self.key_deadline:self.key=None
+    store_dir: Path
+    sentence_dir: Path
+    config: dict[str, str]
+    allow_live: bool = False
+    csrf: str = field(default_factory=lambda: secrets.token_urlsafe(32))
+    key: str | None = field(default=None, repr=False)
+    key_deadline: float = 0.0
+    busy: bool = False
+    message: str = ""
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def has_key(self) -> bool:
+        if self.key is not None and time.monotonic() >= self.key_deadline:
+            self.key = None
         return bool(self.key)
-    def read_pair(self)->tuple[Sentence,Sentence]:
-        return tuple(Sentence.model_validate_json((self.sentence_dir/f'P01-{rep}.json').read_text(encoding='utf-8')) for rep in ('baseline','number_format'))  # type: ignore
+
+    def read_pair(self) -> tuple[Sentence, Sentence]:
+        return tuple(
+            Sentence.model_validate_json(
+                (self.sentence_dir / f"P01-{rep}.json").read_text(encoding="utf-8")
+            )
+            for rep in ("baseline", "number_format")
+        )  # type: ignore
+
 
 class Console(ThreadingHTTPServer):
-    daemon_threads=True
-    def __init__(self,port:int,state:ConsoleState):
-        self.state=state;super().__init__(('127.0.0.1',port),Handler)
+    daemon_threads = True
+
+    def __init__(self, port: int, state: ConsoleState):
+        self.state = state
+        super().__init__(("127.0.0.1", port), Handler)
+
 
 class Handler(BaseHTTPRequestHandler):
-    server:Console
-    def log_message(self,*_):pass  # no credentials/requests in logs
+    server: Console
+
+    def log_message(self, *_):
+        pass  # no credentials/requests in logs
+
     def _safe_host(self):
-        port=self.server.server_port;host=self.headers.get('Host','');return host in (f'127.0.0.1:{port}',f'localhost:{port}')
-    def _headers(self,status=200,typ='text/html; charset=utf-8',length=None):
-        self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','same-origin');self.send_header('X-Frame-Options','DENY');self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()')
-        if length is not None:self.send_header('Content-Length',str(length))
+        port = self.server.server_port
+        host = self.headers.get("Host", "")
+        return host in (f"127.0.0.1:{port}", f"localhost:{port}")
+
+    def _headers(self, status=200, typ="text/html; charset=utf-8", length=None):
+        self.send_response(status)
+        self.send_header("Content-Type", typ)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        )
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if length is not None:
+            self.send_header("Content-Length", str(length))
         self.end_headers()
-    def _send(self,body:bytes,status=200,typ='text/html; charset=utf-8'):
-        self._headers(status,typ,len(body));self.wfile.write(body)
-    def _reject(self,status=400):self._send(page('Request blocked','<h1>Request blocked.</h1><p>Only valid local research-console requests are accepted.</p>'),status)
-    def _form(self,action:str,content:str,button:str,disabled=False):
+
+    def _send(self, body: bytes, status=200, typ="text/html; charset=utf-8"):
+        self._headers(status, typ, len(body))
+        self.wfile.write(body)
+
+    def _reject(self, status=400):
+        self._send(
+            page(
+                "Request blocked",
+                "<h1>Request blocked.</h1><p>Only valid local research-console requests are accepted.</p>",
+            ),
+            status,
+        )
+
+    def _form(self, action: str, content: str, button: str, disabled=False):
         return f'<form method="post" action="{esc(action)}"><input type="hidden" name="csrf" value="{esc(self.server.state.csrf)}">{content}<button {"disabled" if disabled else ""}>{esc(button)}</button></form>'
+
     def _redirect(self):
-        self.send_response(303);self.send_header('Location','/');self.send_header('Cache-Control','no-store');self.end_headers()
+        self.send_response(303)
+        self.send_header("Location", "/")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
     def _read_form(self):
         # A no-referrer policy can cause browsers to emit Origin: null on
         # form navigations. same-origin preserves a real local Origin without
         # leaking a referrer off-site. Match the exact validated Host.
-        if not self._safe_host() or self.headers.get('Origin') != f"http://{self.headers['Host']}":return None
-        if self.headers.get('Sec-Fetch-Site') not in (None,'same-origin','none'):return None
-        if not self.headers.get('Content-Type','').startswith('application/x-www-form-urlencoded'):return None
+        if not self._safe_host() or self.headers.get("Origin") != f"http://{self.headers['Host']}":
+            return None
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+            return None
+        if not self.headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded"):
+            return None
         try:
-            length=int(self.headers.get('Content-Length','0'))
-            if not 0<length<=12000:return None
-            parsed={k:v[0] for k,v in parse_qs(self.rfile.read(length).decode(),keep_blank_values=True,max_num_fields=20).items() if len(v)==1}
-        except (ValueError,UnicodeError):return None
-        if not secrets.compare_digest(parsed.get('csrf',''),self.server.state.csrf):return None
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 12000:
+                return None
+            parsed = {
+                k: v[0]
+                for k, v in parse_qs(
+                    self.rfile.read(length).decode(), keep_blank_values=True, max_num_fields=20
+                ).items()
+                if len(v) == 1
+            }
+        except (ValueError, UnicodeError):
+            return None
+        if not secrets.compare_digest(parsed.get("csrf", ""), self.server.state.csrf):
+            return None
         return parsed
+
     def do_GET(self):
-        if not self._safe_host():return self._reject(403)
-        route=urlsplit(self.path).path;state=self.server.state
-        if route=='/':return self._home()
-        if route=='/blind':return self._blind()
-        if route.startswith('/audio/'):
-            run=route.removeprefix('/audio/')
-            if len(run)!=32 or not all(c in '0123456789abcdef' for c in run):return self._reject(404)
-            s=Store(state.store_dir)
+        if not self._safe_host():
+            return self._reject(403)
+        route = urlsplit(self.path).path
+        state = self.server.state
+        if route == "/":
+            return self._home()
+        if route == "/blind":
+            return self._blind()
+        if route.startswith("/audio/"):
+            run = route.removeprefix("/audio/")
+            if len(run) != 32 or not all(c in "0123456789abcdef" for c in run):
+                return self._reject(404)
+            s = Store(state.store_dir)
             try:
-                s._has_run(run);p=s.audio/f'{run}.wav'
-                if not p.is_file() or p.stat().st_size>32*1024*1024:return self._reject(404)
-                self._send(p.read_bytes(),typ='audio/wav')
-            except ValueError:self._reject(404)
-            finally:s.close()
+                s._has_run(run)
+                p = s.audio / f"{run}.wav"
+                if not p.is_file() or p.stat().st_size > 32 * 1024 * 1024:
+                    return self._reject(404)
+                self._send(p.read_bytes(), typ="audio/wav")
+            except ValueError:
+                self._reject(404)
+            finally:
+                s.close()
             return
-        if route=='/health':return self._send(b'{"status":"ready"}',typ='application/json')
+        if route == "/health":
+            return self._send(b'{"status":"ready"}', typ="application/json")
         self._reject(404)
+
     def _home(self):
-        state=self.server.state;s=Store(state.store_dir)
+        state = self.server.state
+        s = Store(state.store_dir)
         try:
-            rows=s.rows();stats=matched_report(s);num_audio=sum((s.audio/f'{r["run_id"]}.wav').is_file() for r in rows)
-            top=f'<div class="eyebrow">Controlled speech research · Day 1</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p><div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
-            if state.message:top+=f'<p class="notice" role="status">{esc(state.message)}</p>'
-            try:b,v=state.read_pair();is_approved=approved(b) and approved(v);pair_available=True
-            except (OSError,ValueError):b=v=None;is_approved=False;pair_available=False
+            rows = s.rows()
+            stats = matched_report(s)
+            num_audio = sum((s.audio / f"{r['run_id']}.wav").is_file() for r in rows)
+            top = f'<div class="eyebrow">Controlled speech research · Day 1</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p><div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
+            if state.message:
+                top += f'<p class="notice" role="status">{esc(state.message)}</p>'
+            try:
+                b, v = state.read_pair()
+                is_approved = approved(b) and approved(v)
+                pair_available = True
+            except (OSError, ValueError):
+                b = v = None
+                is_approved = False
+                pair_available = False
             if pair_available:
-                review=f'<section class="card"><span class="pill {"ok" if is_approved else ""}">{"Approved" if is_approved else "Needs independent review"}</span><h2>01 · First controlled pair</h2><div class="row"><div><h3>Baseline</h3><div class="script">{esc(b.text)}</div></div><div><h3>Number format</h3><div class="script">{esc(v.text)}</div></div></div><p>Expected exact target: {esc("; ".join(f"{a.expected} {a.unit or a.type} ({a.target_role})" for a in b.assertions))}. A fluent independent human must confirm both sentences carry this meaning, with no real personal data.</p>'
-                if not is_approved:review+=self._form('/review','<label>Reviewer alias (actual human)</label><input required type="text" name="reviewer" maxlength="80" autocomplete="off"><div class="checks"><label><input required type="checkbox" name="attest" value="yes">I am an independent fluent Hindi reviewer (or am accurately recording their explicit approval); I verified both displayed sentences, role and exact expected meaning.</label></div>','Record actual review')
-                review+='</section>'
-            else:review='<section class="card"><h2>01 · Pilot unavailable</h2><p>Import the private unapproved pilot first. No real requests are enabled.</p></section>'
-            key_ready=state.has_key()
-            config_ready=bool(state.config.get('SARVAM_TTS_MODEL') and state.config.get('SARVAM_TTS_VOICE'))
-            setup='<section class="card"><h2>02 · Private API session</h2><p>Key input is masked and held in this local process for up to 30 minutes. It is not stored or displayed. No API request occurs on key entry. Do not paste a .env file or other secrets.</p>'
-            if not state.allow_live:setup+='<p class="notice">Offline-only mode. Start explicitly with --allow-live to enable a free-credit pilot.</p>'
-            elif key_ready:setup+='<p class="pill ok">Session key configured</p>'+self._form('/clear-key','','Clear session key')
-            else:setup+=self._form('/key','<label>Sarvam API key</label><input required type="password" name="api_key" maxlength="512" autocomplete="off" spellcheck="false">','Configure in memory')
-            setup+=f'<p class="muted">Private model configuration: {"ready" if config_ready else "missing"}. Access has not been proven until the first successful response.</p>'
-            if not config_ready:setup+='<p class="notice">Stop this console and run setup-local --configure to enter the private model and speaker identifiers from your organizer guide.</p>'
-            setup+='</section>'
-            pilot='<section class="card"><h2>03 · First live run</h2><p>Exactly two freshly synthesized clips followed by two verbatim ASR calls. No retry, no substitution. Call reservations count even if an API request fails. An actual independent review, active key and verified free credits are required.</p>'
-            already=bool([r for r in rows if r['phase']=='screening' and r['case_id']=='P01'])
-            if state.busy:pilot+='<p class="notice">Run underway. Refresh this page to check status. No duplicate request will be sent.</p>'
-            elif already:pilot+='<p class="notice">The first pair has already been attempted. Review evidence before any new run.</p>'
-            else:pilot+=self._form('/run','<label>Available free hackathon credits as shown in your account</label><input type="text" required name="credits" inputmode="decimal" maxlength="20"><div class="checks"><label><input type="checkbox" required name="free_only" value="yes">I verified the current account balance and that these calls use available free hackathon credits only, with no card charge or paid top-up. I authorize this one first pair.</label></div>','Run the reviewed pair',disabled=not (state.allow_live and key_ready and config_ready and is_approved))
-            pilot+='</section>'
-            review_runs='<section class="card"><h2>04 · Blind listening evidence</h2><p>Use a separate listener who has not seen the test script or expected value. The listening workspace shows opaque clip IDs, not baseline/variant or expected values.</p><a class="button" href="/blind">Open blind listening workspace</a></section>'
-            self._send(page('Research console',top+review+setup+pilot+review_runs))
-        finally:s.close()
+                review = f'<section class="card"><span class="pill {"ok" if is_approved else ""}">{"Approved" if is_approved else "Needs independent review"}</span><h2>01 · First controlled pair</h2><div class="row"><div><h3>Baseline</h3><div class="script">{esc(b.text)}</div></div><div><h3>Number format</h3><div class="script">{esc(v.text)}</div></div></div><p>Expected exact target: {esc("; ".join(f"{a.expected} {a.unit or a.type} ({a.target_role})" for a in b.assertions))}. A fluent independent human must confirm both sentences carry this meaning, with no real personal data.</p>'
+                if not is_approved:
+                    review += self._form(
+                        "/review",
+                        '<label>Reviewer alias (actual human)</label><input required type="text" name="reviewer" maxlength="80" autocomplete="off"><div class="checks"><label><input required type="checkbox" name="attest" value="yes">I am an independent fluent Hindi reviewer (or am accurately recording their explicit approval); I verified both displayed sentences, role and exact expected meaning.</label></div>',
+                        "Record actual review",
+                    )
+                review += "</section>"
+            else:
+                review = '<section class="card"><h2>01 · Pilot unavailable</h2><p>Import the private unapproved pilot first. No real requests are enabled.</p></section>'
+            key_ready = state.has_key()
+            config_ready = bool(
+                state.config.get("SARVAM_TTS_MODEL") and state.config.get("SARVAM_TTS_VOICE")
+            )
+            setup = '<section class="card"><h2>02 · Private API session</h2><p>Key input is masked and held in this local process for up to 30 minutes. It is not stored or displayed. No API request occurs on key entry. Do not paste a .env file or other secrets.</p>'
+            if not state.allow_live:
+                setup += '<p class="notice">Offline-only mode. Start explicitly with --allow-live to enable a free-credit pilot.</p>'
+            elif key_ready:
+                setup += '<p class="pill ok">Session key configured</p>' + self._form(
+                    "/clear-key", "", "Clear session key"
+                )
+            else:
+                setup += self._form(
+                    "/key",
+                    '<label>Sarvam API key</label><input required type="password" name="api_key" maxlength="512" autocomplete="off" spellcheck="false">',
+                    "Configure in memory",
+                )
+            setup += f'<p class="muted">Private model configuration: {"ready" if config_ready else "missing"}. Access has not been proven until the first successful response.</p>'
+            if not config_ready:
+                setup += '<p class="notice">Stop this console and run setup-local --configure to enter the private model and speaker identifiers from your organizer guide.</p>'
+            setup += "</section>"
+            pilot = '<section class="card"><h2>03 · First live run</h2><p>Exactly two freshly synthesized clips followed by two verbatim ASR calls. No retry, no substitution. Call reservations count even if an API request fails. An actual independent review, active key and verified free credits are required.</p>'
+            already = bool([r for r in rows if r["phase"] == "screening" and r["case_id"] == "P01"])
+            if state.busy:
+                pilot += '<p class="notice">Run underway. Refresh this page to check status. No duplicate request will be sent.</p>'
+            elif already:
+                pilot += '<p class="notice">The first pair has already been attempted. Review evidence before any new run.</p>'
+            else:
+                pilot += self._form(
+                    "/run",
+                    '<label>Available free hackathon credits as shown in your account</label><input type="text" required name="credits" inputmode="decimal" maxlength="20"><div class="checks"><label><input type="checkbox" required name="free_only" value="yes">I verified the current account balance and that these calls use available free hackathon credits only, with no card charge or paid top-up. I authorize this one first pair.</label></div>',
+                    "Run the reviewed pair",
+                    disabled=not (state.allow_live and key_ready and config_ready and is_approved),
+                )
+            pilot += "</section>"
+            review_runs = '<section class="card"><h2>04 · Blind listening evidence</h2><p>Use a separate listener who has not seen the test script or expected value. The listening workspace shows opaque clip IDs, not baseline/variant or expected values.</p><a class="button" href="/blind">Open blind listening workspace</a></section>'
+            self._send(page("Research console", top + review + setup + pilot + review_runs))
+        finally:
+            s.close()
+
     def _blind(self):
-        state=self.server.state;s=Store(state.store_dir)
+        state = self.server.state
+        s = Store(state.store_dir)
         try:
-            rows=sorted(s.rows(),key=lambda r:r['run_id'])
-            body='<div class="eyebrow">Independent listening workspace</div><h1>What did you hear?</h1><p class="lede">Listen to each clip without seeing the research scripts or automated screen. Record your own heard text before requesting a reveal. Opaque IDs do not identify the representation.</p>'
-            if state.message:body+=f'<p role="status" class="notice">{esc(state.message)}</p>'
-            if not rows:body+='<section class="card"><h2>No actual experiment evidence yet</h2><p>Return to the research console after an authorized run. No synthetic test fixture is treated as speech evidence.</p></section>'
+            rows = sorted(s.rows(), key=lambda r: r["run_id"])
+            body = '<div class="eyebrow">Independent listening workspace</div><h1>What did you hear?</h1><p class="lede">Listen to each clip without seeing the research scripts or automated screen. Record your own heard text before requesting a reveal. Opaque IDs do not identify the representation.</p>'
+            if state.message:
+                body += f'<p role="status" class="notice">{esc(state.message)}</p>'
+            if not rows:
+                body += '<section class="card"><h2>No actual experiment evidence yet</h2><p>Return to the research console after an authorized run. No synthetic test fixture is treated as speech evidence.</p></section>'
             for r in rows:
-                rid=r['run_id'];p=s.audio/f'{rid}.wav';body+=f'<section class="card"><h2>Run {esc(rid[:12])}</h2>'
+                rid = r["run_id"]
+                p = s.audio / f"{rid}.wav"
+                body += f'<section class="card"><h2>Run {esc(rid[:12])}</h2>'
                 if p.is_file():
-                    body+=f'<audio controls preload="none" src="/audio/{esc(rid)}"></audio>'
-                    body+=self._form('/listen',f'<input type="hidden" name="run" value="{esc(rid)}"><label>Listener alias</label><input required name="reviewer" type="text" maxlength="80"><label>Write exactly what you heard</label><textarea required name="heard" maxlength="2000"></textarea>','Record blind listening')
-                    body+=self._form('/reveal',f'<input type="hidden" name="run" value="{esc(rid)}"><label>Your same listener alias (only after recording heard text)</label><input required name="reviewer" type="text" maxlength="80">','Reveal this run')
-                else:body+='<p class="muted">No audio saved; execution incomplete or failed.</p>'
-                body+='</section>'
-            self._send(page('Blind listening',body))
-        finally:s.close()
-    def _reveal(self,run:str,reviewer:str):
-        s=Store(self.server.state.store_dir)
+                    body += f'<audio controls preload="none" src="/audio/{esc(rid)}"></audio>'
+                    body += self._form(
+                        "/listen",
+                        f'<input type="hidden" name="run" value="{esc(rid)}"><label>Listener alias</label><input required name="reviewer" type="text" maxlength="80"><label>Write exactly what you heard</label><textarea required name="heard" maxlength="2000"></textarea>',
+                        "Record blind listening",
+                    )
+                    body += self._form(
+                        "/reveal",
+                        f'<input type="hidden" name="run" value="{esc(rid)}"><label>Your same listener alias (only after recording heard text)</label><input required name="reviewer" type="text" maxlength="80">',
+                        "Reveal this run",
+                    )
+                else:
+                    body += '<p class="muted">No audio saved; execution incomplete or failed.</p>'
+                body += "</section>"
+            self._send(page("Blind listening", body))
+        finally:
+            s.close()
+
+    def _reveal(self, run: str, reviewer: str):
+        s = Store(self.server.state.store_dir)
         try:
-            if not s.db.execute('SELECT 1 FROM human_reviews WHERE run_id=? AND reviewer=?',(run,reviewer)).fetchone():return self._reject(403)
-            e=s.evidence(run)
-            shown={'reference':e['sentence']['text'],'assertions':e['sentence']['assertions'],'screen':[ev['data'] for ev in e['events'] if ev['stage'] in ('asr','screen')]}
-            body=f'<h1>Compare your recording.</h1><div class="card"><pre>{esc(json.dumps(shown,ensure_ascii=False,indent=2))}</pre></div>'
-            body+=self._form('/verdict',f'<input type="hidden" name="run" value="{esc(run)}"><input type="hidden" name="reviewer" value="{esc(reviewer)}"><label>Human judgment</label><select name="verdict"><option value="unresolved_evaluation">Unresolved</option><option value="human_verified_pass">Human-verified pass</option><option value="human_confirmed_speech_failure">Human-confirmed speech failure</option><option value="ambiguous_input">Ambiguous input</option></select><label>Note</label><textarea name="note" maxlength="500"></textarea>','Save judgment')
-            self._send(page('Compare after listening',body))
-        finally:s.close()
+            if not s.db.execute(
+                "SELECT 1 FROM human_reviews WHERE run_id=? AND reviewer=?", (run, reviewer)
+            ).fetchone():
+                return self._reject(403)
+            e = s.evidence(run)
+            shown = {
+                "reference": e["sentence"]["text"],
+                "assertions": e["sentence"]["assertions"],
+                "screen": [ev["data"] for ev in e["events"] if ev["stage"] in ("asr", "screen")],
+            }
+            body = f'<h1>Compare your recording.</h1><div class="card"><pre>{esc(json.dumps(shown, ensure_ascii=False, indent=2))}</pre></div>'
+            body += self._form(
+                "/verdict",
+                f'<input type="hidden" name="run" value="{esc(run)}"><input type="hidden" name="reviewer" value="{esc(reviewer)}"><label>Human judgment</label><select name="verdict"><option value="unresolved_evaluation">Unresolved</option><option value="human_verified_pass">Human-verified pass</option><option value="human_confirmed_speech_failure">Human-confirmed speech failure</option><option value="ambiguous_input">Ambiguous input</option></select><label>Note</label><textarea name="note" maxlength="500"></textarea>',
+                "Save judgment",
+            )
+            self._send(page("Compare after listening", body))
+        finally:
+            s.close()
+
     def do_POST(self):
-        p=self._read_form()
-        if p is None:return self._reject(403)
-        state=self.server.state;route=urlsplit(self.path).path
-        if route=='/reveal':return self._reveal(p.get('run',''),p.get('reviewer','')[:80])
+        p = self._read_form()
+        if p is None:
+            return self._reject(403)
+        state = self.server.state
+        route = urlsplit(self.path).path
+        if route == "/reveal":
+            return self._reveal(p.get("run", ""), p.get("reviewer", "")[:80])
         try:
             with state.lock:
-                if route=='/review':
-                    if p.get('attest')!='yes' or not p.get('reviewer','').strip():raise ValueError('Actual human review is required')
-                    b,v=state.read_pair()
-                    if approved(b) or approved(v):raise ValueError('Existing review is immutable; use a new revision for corrections')
-                    for s in (b,v):
-                        rev=Review(reviewer=p['reviewer'].strip()[:80],approved_at=utc(),independent_human=True,approved=True,sentence_sha256=sentence_digest(s));s.review=rev
-                        dest=state.sentence_dir/f'{s.case_id}-{s.representation}.json';tmp=dest.with_suffix('.tmp');tmp.write_text(s.model_dump_json(indent=2),encoding='utf-8');os.chmod(tmp,0o600);os.replace(tmp,dest)
-                    state.message='Independent human review recorded. No requests have been made.'
-                elif route=='/key':
-                    if not state.allow_live or state.busy:raise ValueError('Live mode not enabled or busy')
-                    k=p.get('api_key','').strip()
-                    if not 12<=len(k)<=512 or any(ch.isspace() for ch in k):raise ValueError('Provide only a valid-looking API key, not an environment file')
-                    state.key=k;state.key_deadline=time.monotonic()+1800;state.message='Key configured in memory. No API requests have been made.'
-                elif route=='/clear-key':state.key=None;state.key_deadline=0;state.message='Session key cleared.'
-                elif route=='/run':
-                    if not state.allow_live or state.busy or not state.has_key():raise ValueError('Live session not ready')
-                    if p.get('free_only')!='yes':raise ValueError('Free-credit confirmation required')
-                    try:credit=Decimal(p.get('credits','0'))
-                    except InvalidOperation:raise ValueError('Invalid credit balance') from None
-                    if not credit.is_finite() or credit<=0:raise ValueError('Positive free credit balance required')
-                    b,v=state.read_pair()
-                    if not approved(b) or not approved(v) or b.assertions!=v.assertions:raise ValueError('Exact independent pair review required')
-                    settings=RunSettings(model=state.config.get('SARVAM_TTS_MODEL',''),speaker=state.config.get('SARVAM_TTS_VOICE',''))
+                if route == "/review":
+                    if p.get("attest") != "yes" or not p.get("reviewer", "").strip():
+                        raise ValueError("Actual human review is required")
+                    b, v = state.read_pair()
+                    if approved(b) or approved(v):
+                        raise ValueError(
+                            "Existing review is immutable; use a new revision for corrections"
+                        )
+                    for s in (b, v):
+                        rev = Review(
+                            reviewer=p["reviewer"].strip()[:80],
+                            approved_at=utc(),
+                            independent_human=True,
+                            approved=True,
+                            sentence_sha256=sentence_digest(s),
+                        )
+                        s.review = rev
+                        dest = state.sentence_dir / f"{s.case_id}-{s.representation}.json"
+                        tmp = dest.with_suffix(".tmp")
+                        tmp.write_text(s.model_dump_json(indent=2), encoding="utf-8")
+                        os.chmod(tmp, 0o600)
+                        os.replace(tmp, dest)
+                    state.message = "Independent human review recorded. No requests have been made."
+                elif route == "/key":
+                    if not state.allow_live or state.busy:
+                        raise ValueError("Live mode not enabled or busy")
+                    k = p.get("api_key", "").strip()
+                    if not 12 <= len(k) <= 512 or any(ch.isspace() for ch in k):
+                        raise ValueError(
+                            "Provide only a valid-looking API key, not an environment file"
+                        )
+                    state.key = k
+                    state.key_deadline = time.monotonic() + 1800
+                    state.message = "Key configured in memory. No API requests have been made."
+                elif route == "/clear-key":
+                    state.key = None
+                    state.key_deadline = 0
+                    state.message = "Session key cleared."
+                elif route == "/run":
+                    if not state.allow_live or state.busy or not state.has_key():
+                        raise ValueError("Live session not ready")
+                    if p.get("free_only") != "yes":
+                        raise ValueError("Free-credit confirmation required")
+                    try:
+                        credit = Decimal(p.get("credits", "0"))
+                    except InvalidOperation:
+                        raise ValueError("Invalid credit balance") from None
+                    if not credit.is_finite() or credit <= 0:
+                        raise ValueError("Positive free credit balance required")
+                    b, v = state.read_pair()
+                    if not approved(b) or not approved(v) or b.assertions != v.assertions:
+                        raise ValueError("Exact independent pair review required")
+                    settings = RunSettings(
+                        model=state.config.get("SARVAM_TTS_MODEL", ""),
+                        speaker=state.config.get("SARVAM_TTS_VOICE", ""),
+                    )
                     # Console first-run is always two calls per API, irrespective of other caps.
-                    s=Store(state.store_dir)
+                    s = Store(state.store_dir)
                     try:
-                        if any(r['case_id']=='P01' and r['phase']=='screening' for r in s.rows()):raise ValueError('First pair already attempted')
-                        for stage in ('tts','asr'):
-                            if s.db.execute('SELECT count(*) FROM reservations WHERE stage=?',(stage,)).fetchone()[0]>0:raise ValueError('Existing call reservations; use explicit CLI review')
-                    finally:s.close()
-                    key=state.key;state.busy=True;state.message='First pair in progress. No automatic retries.'
-                    threading.Thread(target=self._live_pair,args=(key,b,v,settings,str(credit)),daemon=True).start()
-                elif route in ('/listen','/verdict'):
-                    s=Store(state.store_dir)
+                        if any(
+                            r["case_id"] == "P01" and r["phase"] == "screening" for r in s.rows()
+                        ):
+                            raise ValueError("First pair already attempted")
+                        for stage in ("tts", "asr"):
+                            if (
+                                s.db.execute(
+                                    "SELECT count(*) FROM reservations WHERE stage=?", (stage,)
+                                ).fetchone()[0]
+                                > 0
+                            ):
+                                raise ValueError(
+                                    "Existing call reservations; use explicit CLI review"
+                                )
+                    finally:
+                        s.close()
+                    key = state.key
+                    state.busy = True
+                    state.message = "First pair in progress. No automatic retries."
+                    threading.Thread(
+                        target=self._live_pair, args=(key, b, v, settings, str(credit)), daemon=True
+                    ).start()
+                elif route in ("/listen", "/verdict"):
+                    s = Store(state.store_dir)
                     try:
-                        if route=='/listen':s.blind_listen(p.get('run',''),p.get('reviewer','')[:80],p.get('heard','')[:2000]);state.message='Blind listening recorded; reveal the reference now.'
-                        else:s.verdict(p.get('run',''),p.get('reviewer','')[:80],p.get('verdict',''),p.get('note','')[:500]);state.message='Human judgment recorded.'
-                    finally:s.close()
-                else:return self._reject(404)
-            if route in ('/listen','/verdict'):
-                self.send_response(303);self.send_header('Location','/blind');self.send_header('Cache-Control','no-store');self.end_headers()
-            else:self._redirect()
-        except (ValueError,OSError) as e:
+                        if route == "/listen":
+                            s.blind_listen(
+                                p.get("run", ""),
+                                p.get("reviewer", "")[:80],
+                                p.get("heard", "")[:2000],
+                            )
+                            state.message = "Blind listening recorded; reveal the reference now."
+                        else:
+                            s.verdict(
+                                p.get("run", ""),
+                                p.get("reviewer", "")[:80],
+                                p.get("verdict", ""),
+                                p.get("note", "")[:500],
+                            )
+                            state.message = "Human judgment recorded."
+                    finally:
+                        s.close()
+                else:
+                    return self._reject(404)
+            if route in ("/listen", "/verdict"):
+                self.send_response(303)
+                self.send_header("Location", "/blind")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            else:
+                self._redirect()
+        except (ValueError, OSError):
             # Do not echo arbitrary form data, malformed key values or Pydantic details.
-            state.message='Request not completed; verify required fields, review and session status.';self._redirect()
-    def _live_pair(self,key:str,b:Sentence,v:Sentence,settings:RunSettings,credit:str):
-        state=self.server.state;store=Store(state.store_dir);api=None
-        try:
-            api=Sarvam(key);pair=uuid.uuid4().hex
-            for sentence in (b,v):
-                rid=run_one(store,api,sentence,settings,'screening',pair,2,2)
-                store.event(rid,'free_credit_attestation',{'operator_reported_before_run':credit,'cap_tts':2,'cap_asr':2,'paid_calls_authorized':False})
-            message='First pair completed. Record blind listening before revealing either reference.'
-        except ProviderError as e:message=f'First pair stopped: {e.stage} {e.kind} (HTTP {e.status}). No retry performed.'
-        except (ValueError,OSError):message='First pair stopped due to local validation or storage issue. No retry performed.'
-        finally:
-            if api:api.close()
-            store.close()
-            with state.lock:state.busy=False;state.message=message;state.key=None;state.key_deadline=0
+            state.message = (
+                "Request not completed; verify required fields, review and session status."
+            )
+            self._redirect()
 
-def serve(port:int,store_dir:Path,sentence_dir:Path,config:Path,allow_live:bool=False):
-    state=ConsoleState(store_dir,sentence_dir,private_config(config),allow_live)
-    server=Console(port,state)
-    print(f'Shruti private console: http://127.0.0.1:{server.server_port} (loopback only; Ctrl+C to stop)',flush=True)
-    try:server.serve_forever()
-    except KeyboardInterrupt:pass
-    finally:state.key=None;server.server_close()
+    def _live_pair(self, key: str, b: Sentence, v: Sentence, settings: RunSettings, credit: str):
+        state = self.server.state
+        store = Store(state.store_dir)
+        api = None
+        try:
+            api = Sarvam(key)
+            pair = uuid.uuid4().hex
+            for sentence in (b, v):
+                rid = run_one(store, api, sentence, settings, "screening", pair, 2, 2)
+                store.event(
+                    rid,
+                    "free_credit_attestation",
+                    {
+                        "operator_reported_before_run": credit,
+                        "cap_tts": 2,
+                        "cap_asr": 2,
+                        "paid_calls_authorized": False,
+                    },
+                )
+            message = (
+                "First pair completed. Record blind listening before revealing either reference."
+            )
+        except ProviderError as e:
+            message = (
+                f"First pair stopped: {e.stage} {e.kind} (HTTP {e.status}). No retry performed."
+            )
+        except (ValueError, OSError):
+            message = (
+                "First pair stopped due to local validation or storage issue. No retry performed."
+            )
+        finally:
+            if api:
+                api.close()
+            store.close()
+            with state.lock:
+                state.busy = False
+                state.message = message
+                state.key = None
+                state.key_deadline = 0
+
+
+def serve(port: int, store_dir: Path, sentence_dir: Path, config: Path, allow_live: bool = False):
+    state = ConsoleState(store_dir, sentence_dir, private_config(config), allow_live)
+    server = Console(port, state)
+    print(
+        f"Shruti private console: http://127.0.0.1:{server.server_port} (loopback only; Ctrl+C to stop)",
+        flush=True,
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        state.key = None
+        server.server_close()

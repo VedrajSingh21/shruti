@@ -12,6 +12,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -e '.[dev]'
+      - run: ruff check src tests scripts
+      - run: ruff format --check src tests scripts
       - run: pytest -q
       - run: shruti --help
       - run: shruti screen-text examples/installment-baseline.json 'आपकी किस्त सौ रुपये है।'

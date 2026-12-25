@@ -34,7 +34,12 @@ CREATE TABLE IF NOT EXISTS checks (
 );
 CREATE INDEX IF NOT EXISTS cases_project ON cases(project_id);
 CREATE INDEX IF NOT EXISTS checks_case ON checks(case_id);
-PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS pilot_checks (
+    id TEXT PRIMARY KEY, case_id TEXT NOT NULL, representation TEXT NOT NULL,
+    dataset_sha256 TEXT NOT NULL, input_text TEXT NOT NULL, result_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+PRAGMA user_version=2;
 """
 
 
@@ -50,7 +55,7 @@ class WorkspaceDB:
             os.close(fd)
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1):
+            if version not in (0, 1, 2):
                 raise ValueError("Unsupported workspace database version")
             db.executescript(SCHEMA)
 
@@ -149,3 +154,31 @@ class WorkspaceDB:
                     record[field] = json.loads(record[field])
                 result.append(record)
             return result
+
+    def record_pilot_check(self, case_id, representation, digest, text, result):
+        kid = uuid.uuid4().hex
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO pilot_checks VALUES (?,?,?,?,?,?,?)",
+                (kid, case_id, representation, digest, text, result.model_dump_json(), utc()),
+            )
+        return kid
+
+    def pilot_check_summary(self):
+        with self.connect() as db:
+            count = db.execute("SELECT COUNT(*) FROM pilot_checks").fetchone()[0]
+            rows = db.execute(
+                """SELECT id, case_id, representation, result_json, created_at
+                FROM pilot_checks ORDER BY created_at DESC, id DESC LIMIT 10"""
+            )
+            recent = [
+                {
+                    "id": r["id"],
+                    "case_id": r["case_id"],
+                    "representation": r["representation"],
+                    "status": json.loads(r["result_json"])["status"],
+                    "created_at": r["created_at"],
+                }
+                for r in rows
+            ]
+        return {"count": count, "recent": recent}

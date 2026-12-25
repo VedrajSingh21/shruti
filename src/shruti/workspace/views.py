@@ -69,7 +69,7 @@ aside nav{display:flex;flex-wrap:wrap}.nav-label,.aside-card{display:none}main{p
 
 def page(title, body, *, active="projects"):
     links = [
-        ("projects", "/", "Projects"),
+        ("projects", "/library", "Projects"),
         ("guide", "/guide", "How it works"),
     ]
     nav = "".join(
@@ -79,7 +79,7 @@ def page(title, body, *, active="projects"):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)} · Shruti Studio</title><style>{STYLE}</style></head>
-<body><div class="shell"><aside><a class="brand" href="/">{MASCOT}<div><strong>Shruti · श्रुति</strong>
+<body><div class="shell"><aside><a class="brand" href="/library">{MASCOT}<div><strong>Shruti · श्रुति</strong>
 <small>Speech QA studio</small></div></a><div><p class="nav-label">Workspace</p><nav aria-label="Workspace">{nav}</nav></div>
 <div class="aside-card"><strong>Offline foundation</strong><p>Design test cases and compare text locally. Live synthesis and listening evidence are separate.</p></div></aside>
 <main><div class="top"><span class="eyebrow">Shruti Studio / {esc(title)}</span><span class="mode">Offline · No API needed</span></div>
@@ -124,7 +124,7 @@ Compare two ways of saying the same thing and inspect which critical values surv
 
 def project_view(p, csrf, *, message=""):
     pid = p["id"]
-    body = f'<a href="/">← All projects</a><h1>{esc(p["name"])}</h1><p class="lede">{esc(p["description"])}</p>'
+    body = f'<a href="/library">← All projects</a><h1>{esc(p["name"])}</h1><p class="lede">{esc(p["description"])}</p>'
     if message:
         body += f'<p class="notice" role="alert">{esc(message)}</p>'
     body += f'<div class="section-title"><h2>Test cases · {len(p["cases"])}</h2><div class="inline"><a class="button secondary" href="/projects/{pid}/report">Project report</a><a class="button secondary" href="/projects/{pid}/export" download>Export private JSON</a></div></div><div class="list">'
@@ -254,5 +254,5 @@ a local SQLite database. Reopen the same project after restarting. Export a priv
 <div class="card"><h2>04 · Research integration (next stage)</h2><p>The existing Sarvam experiment engine,
 strict credit controls and independent listening workflow remain separate. Connecting them to this product
 will require explicit configuration and actual evidence, not invented output.</p></div>
-<a class="button" href="/">Open projects</a>
+<a class="button" href="/library">Open projects</a>
 """

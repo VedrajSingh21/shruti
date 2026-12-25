@@ -88,11 +88,14 @@ def setup_local(
 def workspace(
     port: int = 8766,
     database: Path = Path("private/workspace.sqlite3"),
+    suite: Path = Path("datasets/pilot.json"),
+    frontend: Path | None = None,
+    evidence_dir: Path = Path("private/evidence"),
 ):
     """Launch the offline Shruti Studio product. No API credentials are required."""
     from .workspace.server import serve
 
-    serve(port, database)
+    serve(port, database, suite=suite, frontend=frontend, evidence_dir=evidence_dir)
 
 
 @app.command("console")

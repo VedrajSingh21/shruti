@@ -140,6 +140,7 @@ class WorkspaceHandler(Handler):
                         "csrf": csrf,
                         "pilot_ready": pilot is not None,
                         "dataset_sha256": pilot.digest if pilot else None,
+                        "cases": pilot.public_cases if pilot else [],
                         "saved": db.pilot_check_summary(),
                     }
                 )

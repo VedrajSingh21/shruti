@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import gsap from "gsap";
-import { PILOT_CASES } from "./data/pilotCases";
+import { PILOT_CASES, mapPilotCases } from "./data/pilotCases";
 import { MynaMascot, MynaSvg } from "./components/MynaMascot";
 
 const TABS = [
@@ -12,25 +12,20 @@ const TABS = [
   { id: "report", label: "Report" },
 ];
 
-function checkTranscript(expectedText, inputText) {
-  const clean = inputText.trim();
-  if (!clean) {
-    return { kind: "empty", title: "Waiting for text", detail: "Type or paste a Hindi/English transcript to check it." };
-  }
-  const digitsExpected = expectedText.match(/\d+(?:\.\d+)?/g) || [];
-  const normalized = clean.replace(/,/g, "");
-  if (digitsExpected.length > 0 && digitsExpected.every((d) => normalized.includes(d))) {
-    return {
-      kind: "pass",
-      title: "Expected value present",
-      detail: "The target number appears in the text. (Offline text check — real speech still requires listening.)",
-    };
-  }
-  return {
-    kind: "mismatch",
-    title: "Potential mismatch",
-    detail: "The exact expected digits were not found directly. Check if they were spoken in words or mispronounced.",
-  };
+const TEXT_STATUS = {
+  automated_pass: { kind: "pass", title: "Critical values match" },
+  suspected_mismatch: { kind: "mismatch", title: "Potential mismatch" },
+  unresolved_evaluation: { kind: "unresolved", title: "Cannot resolve the exact value" },
+  ambiguous_input: { kind: "unresolved", title: "Ambiguous input" },
+};
+
+async function requestJson(path, options = {}) {
+  const response = await fetch(path, { cache: "no-store", ...options });
+  const type = response.headers.get("content-type") || "";
+  if (!type.includes("application/json")) throw new Error("Local Studio backend is unavailable.");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Local request was rejected.");
+  return data;
 }
 
 function downloadFile(filename, content, mime) {
@@ -49,6 +44,14 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
   const [report, setReport] = useState(null);
+  const [runs, setRuns] = useState([]);
+  const [session, setSession] = useState(null);
+  const [saved, setSaved] = useState({count: 0, recent: []});
+  const [checking, setChecking] = useState(false);
+  const [fictional, setFictional] = useState(false);
+  const [transcriptArm, setTranscriptArm] = useState("baseline");
+  const [backendError, setBackendError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [mascotState, setMascotState] = useState("idle");
   const [mascotDetail, setMascotDetail] = useState(null);
 
@@ -59,21 +62,36 @@ export default function App() {
 
   const heroRef = useRef(null);
 
+  async function refreshBackend(signal) {
+    setRefreshing(true);
+    try {
+      const [state, evidence] = await Promise.all([
+        requestJson("/api/studio", { signal }),
+        requestJson("/api/runs", { signal }),
+      ]);
+      if (signal?.aborted) return;
+      setSession(state);
+      setSaved(state.saved);
+      setReport(evidence.report);
+      setRuns(evidence.runs);
+      setBackendConnected(true);
+      setBackendError("");
+    } catch (error) {
+      if (signal?.aborted) return;
+      setBackendConnected(false);
+      setSession(null);
+      setReport(null);
+      setRuns([]);
+      setBackendError(error.message);
+    } finally {
+      if (!signal?.aborted) setRefreshing(false);
+    }
+  }
+
   useEffect(() => {
-    let active = true;
-    fetch("/results.json", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setReport(data);
-        setBackendConnected(true);
-      })
-      .catch(() => {
-        if (active) setBackendConnected(false);
-      });
-    return () => {
-      active = false;
-    };
+    const controller = new AbortController();
+    refreshBackend(controller.signal);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -90,19 +108,51 @@ export default function App() {
     return () => ctx.revert();
   }, [shouldReduceMotion]);
 
-  const selectedCase = PILOT_CASES.find((c) => c.id === selectedCaseId) || PILOT_CASES[0];
+  const pilotCases = session?.pilot_ready && session.cases?.length ? mapPilotCases(session.cases) : PILOT_CASES;
+  const selectedCase = pilotCases.find((c) => c.id === selectedCaseId) || pilotCases[0];
   const variantKeys = Object.keys(selectedCase.variants);
   const activeVariantKey = variantKeys.includes(selectedVariant) ? selectedVariant : variantKeys[0];
 
-  const handleCheck = () => {
+  const handleCheck = async () => {
+    if (!session?.pilot_ready || selectedCase.held || !fictional || !sandboxInput.trim() || checking) return;
+    setChecking(true);
     setMascotState("analyzing");
     setMascotDetail(null);
-    const res = checkTranscript(selectedCase.expected, sandboxInput);
-    setSandboxResult(res);
-    setMascotState(res.kind === "pass" ? "pass" : res.kind === "mismatch" ? "mismatch" : "idle");
+    setSandboxResult(null);
+    try {
+      const data = await requestJson("/api/check", {
+        method: "POST",
+        body: new URLSearchParams({
+          csrf: session.csrf,
+          case: selectedCase.id,
+          representation: transcriptArm === "baseline" ? "baseline" : activeVariantKey,
+          transcript: sandboxInput,
+          fictional: "yes",
+          dataset_sha256: session.dataset_sha256,
+        }),
+      });
+      const status = TEXT_STATUS[data.result.status] || TEXT_STATUS.unresolved_evaluation;
+      setSandboxResult({ ...status, results: data.result.results, detail: "Saved offline text comparison. Independent listening remains necessary." });
+      setSaved(data.saved);
+      setMascotState(status.kind === "pass" ? "pass" : status.kind === "mismatch" ? "mismatch" : "review_needed");
+    } catch (error) {
+      setSandboxResult({ kind: "unresolved", title: "Check not saved", detail: error.message, results: [] });
+      setMascotState("idle");
+    } finally {
+      setChecking(false);
+    }
   };
 
-  const eligibleCount = PILOT_CASES.filter((c) => !c.held).length;
+  function chooseCase(id) {
+    setSelectedCaseId(id);
+    setSelectedVariant("number_format");
+    setSandboxInput("");
+    setSandboxResult(null);
+    setTranscriptArm("baseline");
+    setMascotState("idle");
+  }
+
+  const eligibleCount = pilotCases.filter((c) => !c.held).length;
   const ttsCount = report?.completed_tts ?? 0;
   const screening = report?.screening ?? { A: 0, B: 0, C: 0, D: 0, N: 0, unresolved: 0 };
   const pct = (num, den) => (den > 0 ? `${((num / den) * 100).toFixed(1)}%` : "—");
@@ -149,7 +199,7 @@ export default function App() {
             })}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setShowHelp((v) => !v)}
@@ -157,6 +207,7 @@ export default function App() {
             >
               {showHelp ? "Close guide" : "How it works"}
             </button>
+            <a href="/library" className="text-xs font-semibold text-[#986443] underline underline-offset-4">My projects</a>
             <MynaMascot state={mascotState} detail={mascotDetail} />
           </div>
         </header>
@@ -181,15 +232,15 @@ export default function App() {
                 <div>
                   <p className="font-serif font-bold text-[#986443]">2. Screen &amp; synthesize</p>
                   <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    Compare how a format change affects critical values, or run live Sarvam’s latest TTS model synthesis
-                    when the backend is connected.
+                    Compare how a format change affects critical values with the local typed checker.
+                    Live synthesis remains in the separately enabled research console.
                   </p>
                 </div>
                 <div>
                   <p className="font-serif font-bold text-[#986443]">3. Listen blindly</p>
                   <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    In <strong>Runs &amp; Audio</strong>, listen to clips first and record what you heard before
-                    seeing the expected text.
+                    Inspect saved clips in <strong>Runs &amp; Audio</strong>. For independent listening, open
+                    the separate research console’s blind workspace before inspecting a run.
                   </p>
                 </div>
                 <div>
@@ -217,6 +268,7 @@ export default function App() {
           >
             {tab === "studio" && (
               <div className="space-y-10">
+                {backendError && <p className="text-xs text-[#6A6052]" role="status">Design preview: {backendError}</p>}
                 {/* Editorial Intro + Quiet Status Strip */}
                 <div className="editorial-in flex flex-wrap items-end justify-between gap-6 border-b border-[#986443]/20 pb-7">
                   <div className="max-w-2xl">
@@ -228,17 +280,17 @@ export default function App() {
                       leading-zero IDs, measurements—and verify whether the critical value survives.
                     </p>
                   </div>
-                  <div className="flex gap-6 text-sm">
+                  <div className="flex flex-wrap gap-4 text-sm sm:gap-6">
                     <div>
-                      <span className="block font-serif text-2xl">{eligibleCount}/10</span>
+                      <span className="block font-serif text-2xl">{eligibleCount}/{pilotCases.length}</span>
                       <span className="text-xs text-[#6A6052]">Eligible draft cases</span>
                     </div>
                     <div className="border-l border-[#986443]/25 pl-6">
-                      <span className="block font-serif text-2xl">{ttsCount}</span>
+                      <span className="block font-serif text-2xl">{report ? ttsCount : "—"}</span>
                       <span className="text-xs text-[#6A6052]">Live clips</span>
                     </div>
                     <div className="border-l border-[#986443]/25 pl-6">
-                      <span className="block font-serif text-2xl">{screening.N}</span>
+                      <span className="block font-serif text-2xl">{report ? screening.N : "—"}</span>
                       <span className="text-xs text-[#6A6052]">Verified pairs</span>
                     </div>
                   </div>
@@ -256,14 +308,11 @@ export default function App() {
                         <select
                           id="studio-case"
                           value={selectedCaseId}
-                          onChange={(e) => {
-                            setSelectedCaseId(e.target.value);
-                            setSandboxResult(null);
-                            setMascotState("idle");
-                          }}
-                          className="mt-1 rounded-lg border border-[#986443]/30 bg-[#FAF6EE] px-3 py-2 text-sm font-medium"
+                          disabled={checking}
+                          onChange={(e) => chooseCase(e.target.value)}
+                          className="mt-1 max-w-full rounded-lg border border-[#986443]/30 bg-[#FAF6EE] px-3 py-2 text-sm font-medium"
                         >
-                          {PILOT_CASES.map((c) => (
+                          {pilotCases.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.id} · {c.entity_type} {c.held ? "(Held)" : ""}
                             </option>
@@ -304,7 +353,11 @@ export default function App() {
                             <button
                               key={k}
                               type="button"
-                              onClick={() => setSelectedVariant(k)}
+                              disabled={checking}
+                              onClick={() => {
+                                setSelectedVariant(k);
+                                setSandboxResult(null);
+                              }}
                               className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                                 k === activeVariantKey
                                   ? "bg-[#986443] text-[#FAF6EE]"
@@ -330,23 +383,41 @@ export default function App() {
 
                       <textarea
                         value={sandboxInput}
-                        onChange={(e) => setSandboxInput(e.target.value)}
+                        disabled={checking || selectedCase.held}
+                        maxLength={2000}
+                        aria-label="Fictional transcript"
+                        onChange={(e) => { setSandboxInput(e.target.value); setSandboxResult(null); }}
                         placeholder="e.g., आपकी किस्त 105000 रुपये है।"
                         className="mt-3 min-h-28 w-full rounded-lg border border-[#986443]/30 bg-white/80 p-3 text-sm focus:border-[#986443] focus:outline-none"
                       />
 
+                      <label className="mt-3 block text-xs font-semibold text-[#6A6052]">Transcript represents
+                        <select value={transcriptArm} disabled={checking || selectedCase.held}
+                          onChange={(e) => { setTranscriptArm(e.target.value); setSandboxResult(null); }}
+                          className="mt-1 block w-full rounded-lg border border-[#986443]/30 bg-white/80 px-2 py-2 text-sm">
+                          <option value="baseline">Baseline</option>
+                          {activeVariantKey && <option value="variant">Selected variation ({activeVariantKey.replace("_", " ")})</option>}
+                        </select>
+                      </label>
+                      <label className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[#6A6052]">
+                        <input type="checkbox" checked={fictional} disabled={checking} onChange={(e) => setFictional(e.target.checked)} />
+                        I confirm the transcript is fictional and contains no personal data, real identifiers or credentials.
+                      </label>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={handleCheck}
-                          className="rounded-lg bg-[#292923] px-4 py-2 text-xs font-semibold text-[#F5F0E7] hover:bg-[#3B3B33]"
+                          disabled={!session?.pilot_ready || selectedCase.held || !fictional || !sandboxInput.trim() || checking}
+                          className="rounded-lg bg-[#292923] px-4 py-2 text-xs font-semibold text-[#F5F0E7] hover:bg-[#3B3B33] disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          Run check
+                          {checking ? "Checking…" : "Run check"}
                         </button>
                         <button
                           type="button"
+                          disabled={checking || selectedCase.held}
                           onClick={() => {
                             setSandboxInput(selectedCase.baseline);
+                            setTranscriptArm("baseline");
                             setSandboxResult(null);
                           }}
                           className="rounded-lg px-2.5 py-2 text-xs font-medium text-[#6A6052] hover:bg-[#986443]/10"
@@ -355,18 +426,21 @@ export default function App() {
                         </button>
                         <button
                           type="button"
+                          disabled={checking || selectedCase.held || !activeVariantKey}
                           onClick={() => {
-                            setSandboxInput("आपकी किस्त 15000 रुपये है।");
+                            setSandboxInput(selectedCase.variants[activeVariantKey]);
+                            setTranscriptArm("variant");
                             setSandboxResult(null);
                           }}
                           className="rounded-lg px-2.5 py-2 text-xs font-medium text-[#6A6052] hover:bg-[#986443]/10"
                         >
-                          Test wrong amount
+                          Use variation
                         </button>
                       </div>
 
                       {sandboxResult && (
                         <div
+                          role="status"
                           className={`mt-4 rounded-lg border-l-3 p-3 text-xs leading-relaxed ${
                             sandboxResult.kind === "pass"
                               ? "border-l-[#467A4B] bg-[#E6EFE0]/70 text-[#263C1E]"
@@ -377,17 +451,33 @@ export default function App() {
                         >
                           <strong className="block">{sandboxResult.title}</strong>
                           <span className="mt-0.5 block">{sandboxResult.detail}</span>
+                          {(sandboxResult.results || []).map((r, i) => (
+                            <div key={i} className="mt-2 border-t border-current/20 pt-2">
+                              <strong>{r.assertion.target_role}</strong> · {r.status.replaceAll("_", " ")}
+                              <div>Expected: {r.assertion.expected} {r.assertion.unit || ""}</div>
+                              <div>Observed: {r.observed ?? "Unresolved"}</div>
+                            </div>
+                          ))}
                         </div>
                       )}
 
                       <p className="mt-5 border-t border-[#986443]/15 pt-3 text-[11px] text-[#6A6052]">
-                        {backendConnected
-                          ? "Local Python backend connected."
-                          : "Preview mode — start the local backend with run_shruti.bat --research for live Sarvam’s latest TTS model audio."}
+                        {backendConnected && session?.pilot_ready
+                          ? `Local Python backend connected · ${saved.count} offline checks saved.`
+                          : "Design preview only. Open the app using run_shruti.bat (or run_shruti.sh) for the local checker."}
                       </p>
                     </div>
                   </div>
                 </div>
+                {!!saved.recent?.length && (
+                  <section className="rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-5">
+                    <h2 className="font-serif text-xl">Recent offline checks</h2>
+                    <p className="text-xs text-[#6A6052]">Persisted in local SQLite, separate from real speech evidence.</p>
+                    <ul className="mt-3 divide-y divide-[#986443]/15 text-sm">
+                      {saved.recent.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{item.case_id} · {item.representation.replaceAll("_", " ")}</span><span>{item.status.replaceAll("_", " ")}</span></li>)}
+                    </ul>
+                  </section>
+                )}
               </div>
             )}
 
@@ -409,7 +499,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {PILOT_CASES.map((c) => (
+                      {pilotCases.map((c) => (
                         <tr key={c.id} className="border-b border-[#986443]/15">
                           <td className="py-3 pr-4 font-semibold">{c.id}</td>
                           <td className="py-3 pr-4 capitalize">{c.entity_type.replace(/_/g, " ")}</td>
@@ -426,8 +516,9 @@ export default function App() {
                           <td className="py-3 text-right">
                             <button
                               type="button"
+                              disabled={checking}
                               onClick={() => {
-                                setSelectedCaseId(c.id);
+                                chooseCase(c.id);
                                 setTab("studio");
                               }}
                               className="text-xs font-semibold text-[#986443] hover:underline"
@@ -444,24 +535,29 @@ export default function App() {
             )}
 
             {tab === "runs" && (
-              <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-6">
                 <section className="rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-6">
-                  <h2 className="font-serif text-2xl font-normal">
-                    Synthesis &amp; ASR Runs ({report?.run_records ?? 0})
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#6A6052]">
-                    {(report?.run_records ?? 0) === 0
-                      ? "No live Sarvam’s latest TTS model clips have been generated yet. Once you approve a pair and run synthesis via the backend, every clip, SHA-256 checksum, and verbatim Saaras v4 transcript is logged here."
-                      : `${report.run_records} live runs recorded in the evidence ledger.`}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-serif text-2xl font-normal">Synthesis &amp; ASR Runs ({report?.run_records ?? "—"})</h2>
+                    <button type="button" disabled={refreshing} onClick={() => refreshBackend()} className="rounded-lg border border-[#986443]/30 px-3 py-2 text-xs font-semibold">{refreshing ? "Refreshing…" : "Refresh evidence"}</button>
+                  </div>
+                  {!backendConnected ? <p className="mt-3 text-sm">Backend unavailable. Start the local app to inspect saved evidence.</p> : runs.length === 0 ? (
+                    <p className="mt-3 text-sm text-[#6A6052]">No actual synthesis runs have been recorded yet.</p>
+                  ) : <div className="mt-4 divide-y divide-[#986443]/20">
+                    {runs.map((run) => <article key={run.run_id} className="grid gap-3 py-4 md:grid-cols-2">
+                      <div><h3 className="font-semibold">{run.case_id} · {run.representation.replaceAll("_", " ")}</h3>
+                        <p className="text-xs text-[#6A6052]">{run.phase} · {run.run_id.slice(0, 12)}</p>
+                        <p className="mt-2 text-xs">Screen: {run.screen_status.replaceAll("_", " ")}</p>
+                        <p className="text-xs">Human: {(run.human_status || "pending review").replaceAll("_", " ")}</p>
+                        {run.audio_sha256 && <p className="break-all text-[11px] text-[#6A6052]">SHA-256: {run.audio_sha256}</p>}
+                      </div>
+                      <div>{run.audio_url ? <audio controls preload="none" src={run.audio_url} className="w-full" aria-label={`Play run ${run.run_id.slice(0, 12)}`} /> : <p className="text-sm text-[#6A6052]">No saved audio.</p>}</div>
+                    </article>)}
+                  </div>}
                 </section>
                 <section className="rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-6">
-                  <h2 className="font-serif text-2xl font-normal">Blind Listening</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#6A6052]">
-                    Listeners play an unlabelled clip first and write what they heard before seeing the
-                    script or ASR result.
-                  </p>
-                  <audio controls className="mt-4 w-full" />
+                  <h2 className="font-serif text-2xl font-normal">Independent listening</h2>
+                  <p className="mt-2 text-sm text-[#6A6052]">This is the researcher’s labelled evidence view, not a blind listening session. For actual independent review, stop Studio and launch the research console with <code>--research</code>, then open Blind listening.</p>
                 </section>
               </div>
             )}
@@ -470,23 +566,23 @@ export default function App() {
               <section className="rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-6">
                 <h2 className="font-serif text-2xl font-normal">Matched-Pair Reliability Matrix</h2>
                 <p className="mt-1 text-sm text-[#6A6052]">
-                  Human-resolved baseline vs. variant pairs only (N = A + B + C + D).
+                  Human-resolved baseline vs. variant pairs only (N = A + B + C + D). {report ? `${screening.N} resolved; ${screening.unresolved} unresolved.` : "Evidence backend unavailable."}
                 </p>
                 <div className="mt-5 grid gap-4 sm:grid-cols-4">
                   <div className="border-t-2 border-[#467A4B] pt-3">
-                    <span className="block font-serif text-3xl">{screening.A}</span>
+                    <span className="block font-serif text-3xl">{report ? screening.A : "—"}</span>
                     <span className="text-xs text-[#6A6052]">A · Both correct</span>
                   </div>
                   <div className="border-t-2 border-[#986443] pt-3">
-                    <span className="block font-serif text-3xl">{screening.B}</span>
+                    <span className="block font-serif text-3xl">{report ? screening.B : "—"}</span>
                     <span className="text-xs text-[#6A6052]">B · Regression</span>
                   </div>
                   <div className="border-t-2 border-[#E4B343] pt-3">
-                    <span className="block font-serif text-3xl">{screening.C}</span>
+                    <span className="block font-serif text-3xl">{report ? screening.C : "—"}</span>
                     <span className="text-xs text-[#6A6052]">C · Improvement</span>
                   </div>
                   <div className="border-t-2 border-[#292923] pt-3">
-                    <span className="block font-serif text-3xl">{screening.D}</span>
+                    <span className="block font-serif text-3xl">{report ? screening.D : "—"}</span>
                     <span className="text-xs text-[#6A6052]">D · Both wrong</span>
                   </div>
                 </div>
@@ -514,32 +610,12 @@ export default function App() {
                   Download an aggregate JSON or Markdown report without credentials or private keys.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const payload = report || {
-                        status: "preview_only",
-                        pilot_cases: PILOT_CASES.length,
-                        live_runs: 0,
-                      };
-                      downloadFile("shruti-summary.json", JSON.stringify(payload, null, 2), "application/json");
-                      setMascotState("completed", "Exported summary JSON.");
-                    }}
-                    className="rounded-lg bg-[#292923] px-4 py-2.5 text-xs font-semibold text-[#F5F0E7] hover:bg-[#3B3B33]"
-                  >
+                  <button type="button" disabled={!report} onClick={() => downloadFile("shruti-summary.json", JSON.stringify(report, null, 2), "application/json")}
+                    className="rounded-lg bg-[#292923] px-4 py-2.5 text-xs font-semibold text-[#F5F0E7] disabled:opacity-40">
                     Download JSON
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const md = `# Shruti — Speech Reliability Report\n\n- Backend connected: ${backendConnected}\n- Pilot cases: ${PILOT_CASES.length} (P06 held)\n- Live TTS runs: ${ttsCount}\n`;
-                      downloadFile("shruti-report.md", md, "text/markdown");
-                      setMascotState("completed", "Exported Markdown report.");
-                    }}
-                    className="rounded-lg bg-[#986443] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#6E452C]"
-                  >
-                    Download Markdown
-                  </button>
+                  {report ? <a href="/report.md" download="shruti-report.md" className="rounded-lg bg-[#986443] px-4 py-2.5 text-xs font-semibold text-white">Download Markdown</a> :
+                    <button type="button" disabled className="rounded-lg bg-[#986443] px-4 py-2.5 text-xs font-semibold text-white opacity-40">Download Markdown</button>}
                 </div>
               </section>
             )}

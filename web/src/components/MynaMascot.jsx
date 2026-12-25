@@ -63,7 +63,7 @@ export function MynaMascot({ state = "idle", detail }) {
   return (
     <div
       data-state={state}
-      className="flex items-center gap-3 rounded-full border border-[#DED2BC] bg-[#FFFCF6] py-2 pl-2.5 pr-4 shadow-xs"
+      className="flex min-w-0 max-w-full items-center gap-3 rounded-full border border-[#DED2BC] bg-[#FFFCF6] py-2 pl-2.5 pr-4 shadow-xs"
     >
       <motion.div
         animate={birdVariants[state] || birdVariants.idle}

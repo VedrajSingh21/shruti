@@ -35,6 +35,7 @@ def test_studio_api_uses_typed_checker_and_persists(tmp_path):
             assert c.get("/projects/" + pid).status_code == 200
             base = {
                 "csrf": state["csrf"],
+                "dataset_sha256": state["dataset_sha256"],
                 "case": "P01",
                 "representation": "number_format",
                 "fictional": "yes",
@@ -57,6 +58,7 @@ def test_studio_api_uses_typed_checker_and_persists(tmp_path):
             assert post("fictional", case="P06").status_code == 400
             assert post("fictional", representation="unknown").status_code == 400
             assert post("fictional", fictional="").status_code == 400
+            assert post("fictional", dataset_sha256="stale").status_code == 400
             r = post("इस बार आपकी किस्त एक लाख पाँच हज़ार रुपये है।")
             assert r.status_code == 200 and r.json()["result"]["status"] == "automated_pass"
             assert r.json()["speech_evidence"] is False

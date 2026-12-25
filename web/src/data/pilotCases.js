@@ -14,7 +14,8 @@ function expectedLabel(c) {
   }
 }
 
-export const PILOT_CASES = suite.cases.map((c) => {
+export function mapPilotCases(cases) {
+  return cases.map((c) => {
   const held = c.review_status?.startsWith("HOLD") || c.id === "P06";
   return {
     id: c.id,
@@ -25,3 +26,6 @@ export const PILOT_CASES = suite.cases.map((c) => {
     variants: held ? {} : c.variants,
   };
 });
+}
+
+export const PILOT_CASES = mapPilotCases(suite.cases);

@@ -22,18 +22,27 @@ class Pilot:
         self.digest = hashlib.sha256(raw).hexdigest()
         data = json.loads(raw.decode("utf-8"))
         self.cases = {}
+        self.public_cases = []
         for c in data["cases"]:
             cid = c["id"]
             if cid == "P06" or c.get("review_status", "").startswith("HOLD"):
+                self.public_cases.append(
+                    {"id": cid, "entity_type": c["entity_type"], "review_status": "HOLD"}
+                )
                 continue
             if cid in self.cases:
                 raise ValueError("Duplicate case ID")
             self.cases[cid] = (assertions(c), {"baseline", *c["variants"]})
+            self.public_cases.append(
+                {k: c[k] for k in ("id", "entity_type", "baseline", "expected", "variants")}
+            )
 
     def check(self, db: WorkspaceDB, form: dict[str, str]):
         cid, rep = form.get("case", ""), form.get("representation", "")
         if cid not in self.cases:
             raise ValueError("Unknown or held pilot case.")
+        if form.get("dataset_sha256") != self.digest:
+            raise ValueError("Pilot revision changed. Reload Studio before checking.")
         if form.get("fictional") != "yes":
             raise ValueError("Only fictional, non-sensitive transcripts are accepted.")
         typed, reps = self.cases[cid]

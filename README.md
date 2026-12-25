@@ -2,9 +2,22 @@
 
 *A little bird that listens carefully.*
 
-Shruti Studio is a local-first speech quality assurance workspace for building controlled test cases and investigating whether Indian-language synthesized speech preserves critical information. The product foundation is fully offline; the separate research engine is designed for controlled provider experiments. It uses Sarvam's latest TTS model and Saaras verbatim transcription; deterministic typed extraction screens the transcript, and independent human listening determines whether the speech itself was correct. It is not a voice-agent product, a clinical tool, a speech certification service, or an accuracy claim about any model.
+**Listen deeper. Build better.**
 
-**Current status:** executable offline product (project management, paired script drafting, deterministic text checks, SQLite persistence and private report export); no live synthesis, independent listener results, or model-performance claims have been recorded in the public repository. The organizer's preview instructions and model/voice identifiers are private and not included. Audio, transcript evidence, reviewer records, private corpus, credentials, and run metadata are excluded from Git.
+Shruti is a private, local-first Voice AI engineering and research platform. It brings speech dataset infrastructure, acoustic measurements, controlled Indian-language speech reliability checks, and human/synthetic comparisons into one workbench. It measures observable features; it does not infer identity, certify speech quality, clone voices, or claim that synthetic breathing differs from human breathing without genuine evidence.
+
+**Current implementation:** four working pillars in React/Python/SQLite, plus the separately gated Sarvam research console. The local workflow does not require credentials or paid services. No actual provider performance or verified human listening results are claimed by the repository. Organizer-private settings and preview materials are excluded.
+
+## Four core pillars
+
+| Pillar | Implemented local workflow |
+| --- | --- |
+| Voice Anatomy | Upload bounded integer PCM WAV, inspect waveform, compact spectrogram, RMS/energy, pitch estimates, clipping, detected pauses and unverified breath candidates. Manually annotate an interval only after listening; export JSON/CSV. |
+| Shruti Hub | Private datasets, technical integrity validation, WAV and optional transcript storage, source/rights attestations, SHA-256 provenance, reusable acoustic reference profiles and controlled deletion. Profiles contain measured properties, not voice clones. |
+| Voice Stress Lab | Existing typed Hindi critical-field checker, synthetic pilot, controlled provider experiments and repeat confirmation through the research console. Offline acoustic repeated-series analysis and private reports preserve uncertainty and separate candidate from verified observations. |
+| Comparison Lab | Compare two recordings or a saved acoustic profile and a recording, inspect raw values and signed differences, save experiments, export JSON/CSV, play actual stored audio. No artificial naturalness score. |
+
+A single-recording heuristic is not a validated breath detector. Pitch and activity estimates can fail for noise, silence, clipped or multi-speaker audio. Compare matched text, voices, conditions, and settings; use repeated trials and independent listening. The project includes a public informational site and a locally executable product, **not** a public multi-user audio-upload service.
 
 ## What the product foundation does
 
@@ -13,6 +26,13 @@ Shruti Studio is a local-first speech quality assurance workspace for building c
 - Run script checks and compare manually supplied transcripts, with matches, potential mismatches and unresolved outcomes visible side by side.
 - Save checks persistently in SQLite and export a private JSON project report. Offline comparisons are never counted as live speech evidence.
 - Start the entire product without API credentials, billing, private model configuration or an external database.
+
+## Privacy and local operation
+
+- Default Studio binds to loopback only. This is a single-user workspace, not a public service. On a shared machine run `run_shruti.bat --lock` (or `sh run_shruti.sh --lock`); set a local passphrase in the hidden terminal prompt and use username `shruti` in your browser. Passphrase protection is process-scoped and does not encrypt data at rest. Do not reuse an online account password.
+- Raw WAVs and derivatives live in ignored `private/hub.sqlite3` with bounded total storage; separate project and research evidence databases remain intact. No raw audio or keys are sent to the browser beyond explicitly requested local playback. No provider call is made by Voice Anatomy, Hub or Comparison Lab.
+- WAV validation accepts standard integer PCM, 8–48 kHz, mono/stereo, up to 60 seconds and 16 MiB. The browser recorder requires explicit microphone permission, stops automatically and saves a WAV only after you confirm rights and click upload. No audio is used for training.
+- Delete a comparison/profile before deleting its referenced recordings. Deletion removes active records; it is not a forensic secure-erase guarantee. Public community publishing will require moderation, licenses and real multi-user authentication.
 
 ## Existing research engine
 
@@ -38,11 +58,11 @@ cd shruti
 
 For an existing clone, stop the running server, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`.
 
-Open **http://127.0.0.1:8766/**. The launcher builds the React frontend when Node.js/npm is installed, then serves it together with the Python API on one loopback origin. Select an eligible draft case, use a baseline/variation or paste fictional text, confirm the fictional-data checkbox, and run the typed offline check. The result and history persist in `private/workspace.sqlite3`. The Runs & Audio tab reads the separate local evidence ledger and plays actual saved clips only, while the report downloads the real aggregate. Choose **My projects** for the existing editable project library. No model or key prompt appears. Use `run_shruti.bat --html` or `sh run_shruti.sh --html` to use the Python project library without Node.js.
+Open **http://127.0.0.1:8766/**. The launcher builds the React frontend when Node.js/npm is installed, then serves it together with the Python API on one loopback origin. The dashboard links all four pillars. Start in Shruti Hub: create a dataset, upload a consenting PCM WAV (or explicitly record from the microphone), inspect it in Voice Anatomy, save a measured acoustic profile, and compare two references in Comparison Lab. The original Voice Stress Lab reliability tests remain available. Select an eligible draft case, use a baseline/variation or paste fictional text, confirm the fictional-data checkbox, and run the typed offline check. The result and history persist in `private/workspace.sqlite3`. The Runs & Audio tab reads the separate local evidence ledger and plays actual saved clips only, while the report downloads the real aggregate. Choose **My projects** for the existing editable project library. No model or key prompt appears. Use `run_shruti.bat --html` or `sh run_shruti.sh --html` to use the Python project library without Node.js.
 
 For frontend development, `npm --prefix web ci` then `npm --prefix web run dev` opens a design-only Vite preview. It intentionally cannot mutate local evidence. To exercise the real checker, run `npm --prefix web run build` then `shruti workspace --frontend web/dist`. Do not relax Host/Origin/CSRF checks or expose the local server to the internet.
 
-When you are ready for the separate research stage, stop Studio and run `run_shruti.bat --research` (Windows) or `sh run_shruti.sh --research` (macOS/Linux). Only this explicit path prompts for private model configuration and enables the gated local research console. No API call occurs merely on startup.
+When you are ready for the separate research stage, open a second terminal in the repository and run `run_shruti.bat --research` (Windows) or `sh run_shruti.sh --research` (macOS/Linux). This explicit path opens the research console on **http://127.0.0.1:8767/** while Studio remains on 8766. It prompts for private model configuration only when needed and enables the gated console. No API call occurs merely on startup. After an authorized real run, refresh Runs & Audio in Studio and import its stored WAV into a private dataset only when organizer rules permit.
 
 For manual installation:
 
@@ -69,7 +89,7 @@ Run `shruti workspace` directly for the Python project library, or `shruti works
 
 ### Private research console (later integration stage)
 
-Use `shruti setup-local` to initialize the public synthetic starter, then `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It includes an overview, local corpus inventory, protocol, aggregate evidence dashboard and separate blind listening workspace. The results view can download aggregate JSON without raw audio, model/voice identifiers, transcripts or API keys; inspect it before sharing. Independent pilot review and human judgment remain required. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
+Use `shruti setup-local` to initialize the public synthetic starter, then `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It includes an overview, local corpus inventory, protocol, aggregate evidence dashboard and separate blind listening workspace. The results view can download aggregate JSON without raw audio, model/voice identifiers, transcripts or API keys; inspect it before sharing. Independent pilot review and human judgment remain required. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --port 8767 --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
 
 ### Experiment lab
 
@@ -101,6 +121,16 @@ The static, responsive project page is in `docs/index.html`. It contains an offl
 4. Provider integration: connect the existing separately gated Sarvam research engine to Studio after the offline foundation is validated; independent review, free-credit authorization and real listening remain required.
 5. Deployment: public informational website on GitHub Pages and locally executable Studio. Public live backend deployment requires separate access control, quota governance and organizer permission; do not publish the private API or credentials.
 
+## Offline CLI examples
+
+```bash
+shruti inspect recording.wav
+shruti compare-audio reference.wav candidate.wav
+shruti hub-validate DATASET_ID
+```
+
+Only inspect audio you have the right to use. CLI outputs are descriptive local measurements, not evidence of a model defect.
+
 ## Repository layout
 
 ```text
@@ -126,6 +156,10 @@ The public synthetic suite in `datasets/pilot.json` contains nine eligible unapp
 ## Repository boundaries
 
 This repository deliberately does not contain beta names, preview URLs, participant credentials, borrowed voices, private provider configuration, unreviewed pilot materials, or audio. Do not share restricted beta materials. Follow organizer terms before releasing any results, clips, logs or settings; use the public wording “Sarvam's latest TTS model.” All claims must distinguish synthetic test fixtures, automated transcript screens, and human-reviewed actual speech.
+
+## Beyond the hackathon
+
+The blueprint's moderated public repository, multi-user authentication, Postgres/Supabase, hosted workers, learned breath models, model marketplace, and CI-driven large-scale benchmarking are future deployment/infrastructure work. The private local foundation uses the existing React/Vite + Python + SQLite stack to keep the build free and reliable. Real Beta Tester findings require authorized free-credit synthesis, verified transcripts, matched consenting human recordings, repeated tests and independent human judgment.
 
 ## License
 

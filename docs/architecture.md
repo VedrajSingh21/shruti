@@ -58,3 +58,14 @@ text check in the v2 workspace database. It never treats those checks as
 provider runs or human judgments. `/library` retains the editable project
 workspace. The separate read-only evidence view is labelled, not blind. Actual
 provider experiments and independent listening continue in the research console.
+
+## Four-pillar platform
+
+- `acoustics.py`: bounded integer PCM WAV parser, waveform/energy/pitch/spectrogram, heuristic pause and breath regions, explicit settings and limitations.
+- `workspace/hub.py`: separate private SQLite database for datasets, validated raw audio BLOBs, source attestations, digests, profiles, annotations, comparison records and referential safeguards.
+- `comparison.py`: descriptive measured values, raw signed differences, event summaries, deterministic JSON and CSV.
+- `stress.py`: descriptive repeated-recording distributions by source, candidate vs manual observation separation.
+- `workspace/platform_api.py`: same-origin CSRF-protected JSON endpoints and bounded uploads; controlled import of real saved research ledger audio only.
+- `web/src/components/Platform.jsx`: dashboard, Hub, Anatomy, Comparison and acoustic stress analysis. No public backend or remote audio upload.
+
+Studio is loopback-only on 8766, optional process-scoped passphrase lock. The separately started research console on 8767 retains verified credit caps, exact review, blind listening, and real provider evidence. No key is saved in project/Hub data or shipped to React.

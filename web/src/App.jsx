@@ -3,9 +3,15 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import gsap from "gsap";
 import { PILOT_CASES, mapPilotCases } from "./data/pilotCases";
 import { MynaMascot, MynaSvg } from "./components/MynaMascot";
+import Platform from "./components/Platform";
 
 const TABS = [
-  { id: "studio", label: "Studio" },
+  { id: "overview", label: "Overview" },
+  { id: "anatomy", label: "Voice Anatomy" },
+  { id: "hub", label: "Shruti Hub" },
+  { id: "stress", label: "Voice Stress Lab" },
+  { id: "studio", label: "Reliability Benchmark" },
+  { id: "comparison", label: "Comparison Lab" },
   { id: "corpus", label: "Test Cases" },
   { id: "runs", label: "Runs & Audio" },
   { id: "matrix", label: "Reliability Matrix" },
@@ -40,7 +46,8 @@ function downloadFile(filename, content, mime) {
 
 export default function App() {
   const shouldReduceMotion = useReducedMotion();
-  const [tab, setTab] = useState("studio");
+  const [tab, setTab] = useState("overview");
+  const [platformSample, setPlatformSample] = useState("");
   const [showHelp, setShowHelp] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
   const [report, setReport] = useState(null);
@@ -164,7 +171,7 @@ export default function App() {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#986443]/25 pb-4">
           <button
             type="button"
-            onClick={() => setTab("studio")}
+            onClick={() => setTab("overview")}
             className="flex items-center gap-3 text-left"
           >
             <MynaSvg className="h-10 w-10 shrink-0" />
@@ -266,6 +273,10 @@ export default function App() {
             transition={{ duration: 0.16 }}
             className="pt-8"
           >
+            {["overview", "anatomy", "hub", "comparison", "stress"].includes(tab) && (
+              <Platform tab={tab} session={session} navigate={setTab} selectSample={setPlatformSample} sampleId={platformSample} report={report} runs={runs}/>
+            )}
+
             {tab === "studio" && (
               <div className="space-y-10">
                 {backendError && <p className="text-xs text-[#6A6052]" role="status">Design preview: {backendError}</p>}
@@ -557,7 +568,7 @@ export default function App() {
                 </section>
                 <section className="rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-6">
                   <h2 className="font-serif text-2xl font-normal">Independent listening</h2>
-                  <p className="mt-2 text-sm text-[#6A6052]">This is the researcher’s labelled evidence view, not a blind listening session. For actual independent review, stop Studio and launch the research console with <code>--research</code>, then open Blind listening.</p>
+                  <p className="mt-2 text-sm text-[#6A6052]">This is the researcher’s labelled evidence view, not a blind listening session. For actual independent review, launch the research console in another terminal with <code>--research</code>, then open Blind listening.</p>
                 </section>
               </div>
             )}

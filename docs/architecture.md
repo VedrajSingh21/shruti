@@ -76,3 +76,9 @@ Studio is loopback-only on 8766, optional process-scoped passphrase lock. The se
 - OverviewDashboard renders real local counts and a goal-directed first-run path. Explicit example creation via `/api/hub/demo` generates original non-speech calibration fixtures, saves them with separate labels and reuses exact digests on repeat.
 - ProjectsPanel uses same-origin JSON project/case/check endpoints to operate the existing private WorkspaceDB, while preserving the old HTML entry points.
 - Public `docs/` includes a role-selectable walkthrough, fixed scripted demo and local launch instructions. The public page cannot access any private data and does not claim real model measurements.
+
+## Dimensional mascot and interaction motion
+
+The original layered myna SVG in `docs/assets/myna.svg` is the visual source for the workspace brand, header mascot and home hero. The React component scopes SVG gradient IDs per instance and animates its independent body, head, eye, wing and tail joints with GSAP. The branch and feet stay anchored. Idle loops pause when offscreen or the tab is hidden, are cleaned up at unmount, and stop on reduced-motion preference changes. Button feedback is delegated at the shell and never delays an action or replaces native keyboard focus.
+
+The public hero uses an independently animated copy of the same authored vector artwork, with a static `picture` source for reduced motion. No additional tracking, remote assets or provider requests are involved.

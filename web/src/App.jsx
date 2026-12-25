@@ -1,22 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import gsap from "gsap";
 import { PILOT_CASES, mapPilotCases } from "./data/pilotCases";
-import { MynaMascot, MynaSvg } from "./components/MynaMascot";
-import Platform from "./components/Platform";
-
-const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "anatomy", label: "Voice Anatomy" },
-  { id: "hub", label: "Shruti Hub" },
-  { id: "stress", label: "Voice Stress Lab" },
-  { id: "studio", label: "Reliability Benchmark" },
-  { id: "comparison", label: "Comparison Lab" },
-  { id: "corpus", label: "Test Cases" },
-  { id: "runs", label: "Runs & Audio" },
-  { id: "matrix", label: "Reliability Matrix" },
-  { id: "report", label: "Report" },
-];
+import WorkspaceShell, { currentRoute, ROUTES } from "./components/WorkspaceShell";
+const Platform = lazy(()=>import("./components/Platform"));
+const ProjectsPanel = lazy(()=>import("./components/ProjectsPanel"));
 
 const TEXT_STATUS = {
   automated_pass: { kind: "pass", title: "Critical values match" },
@@ -46,7 +34,7 @@ function downloadFile(filename, content, mime) {
 
 export default function App() {
   const shouldReduceMotion = useReducedMotion();
-  const [tab, setTab] = useState("overview");
+  const [tab, changeTab] = useState(currentRoute);
   const [platformSample, setPlatformSample] = useState("");
   const [showHelp, setShowHelp] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
@@ -68,6 +56,21 @@ export default function App() {
   const [sandboxResult, setSandboxResult] = useState(null);
 
   const heroRef = useRef(null);
+
+  function setTab(id) {
+    if (!ROUTES.some(r=>r.id===id)) return;
+    if (window.location.hash !== "#"+id) window.history.pushState(null,"","#"+id);
+    changeTab(id);
+    window.scrollTo({top:0,behavior:"instant"});
+  }
+
+  useEffect(()=>{
+    const sync=()=>{changeTab(currentRoute());window.scrollTo({top:0,behavior:"instant"});};
+    window.addEventListener("hashchange",sync);
+    window.addEventListener("popstate",sync);
+    return()=>{window.removeEventListener("hashchange",sync); window.removeEventListener("popstate",sync);};
+  },[]);
+
 
   async function refreshBackend(signal) {
     setRefreshing(true);
@@ -165,59 +168,10 @@ export default function App() {
   const pct = (num, den) => (den > 0 ? `${((num / den) * 100).toFixed(1)}%` : "—");
 
   return (
-    <div className="paper-grain min-h-screen text-[#292923]">
-      <div className="relative z-10 mx-auto max-w-6xl px-5 pb-20 pt-5 md:px-10">
-        {/* Top Navigation Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#986443]/25 pb-4">
-          <button
-            type="button"
-            onClick={() => setTab("overview")}
-            className="flex items-center gap-3 text-left"
-          >
-            <MynaSvg className="h-10 w-10 shrink-0" />
-            <div>
-              <span className="block font-serif text-xl font-bold tracking-tight">
-                Shruti <span className="font-normal text-[#986443]">श्रुति</span>
-              </span>
-              <span className="block text-xs text-[#6A6052]">
-                A little bird that listens carefully
-              </span>
-            </div>
-          </button>
+    <WorkspaceShell tab={tab} navigate={setTab} session={session} backendConnected={backendConnected}
+      refreshing={refreshing} showHelp={showHelp} setShowHelp={setShowHelp}
+      mascotState={mascotState} mascotDetail={mascotDetail}>
 
-          <nav className="flex flex-wrap items-center gap-1" aria-label="Primary">
-            {TABS.map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  aria-current={active ? "page" : undefined}
-                  className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-[#292923] text-[#F5F0E7]"
-                      : "text-[#574D40] hover:bg-[#986443]/12 hover:text-[#292923]"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setShowHelp((v) => !v)}
-              className="text-xs font-semibold text-[#986443] underline underline-offset-4 hover:text-[#6E452C]"
-            >
-              {showHelp ? "Close guide" : "How it works"}
-            </button>
-            <a href="/library" className="text-xs font-semibold text-[#986443] underline underline-offset-4">My projects</a>
-            <MynaMascot state={mascotState} detail={mascotDetail} />
-          </div>
-        </header>
 
         {/* Optional Collapsible Guide */}
         <AnimatePresence>
@@ -228,35 +182,13 @@ export default function App() {
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
               className="overflow-hidden border-b border-[#986443]/25"
             >
-              <div className="grid gap-6 py-5 text-sm md:grid-cols-4">
-                <div>
-                  <p className="font-serif font-bold text-[#986443]">1. Choose a case</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    Pick any Hindi test sentence in <strong>Studio</strong> or <strong>Test Cases</strong> to
-                    see its baseline and format variations.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-serif font-bold text-[#986443]">2. Screen &amp; synthesize</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    Compare how a format change affects critical values with the local typed checker.
-                    Live synthesis remains in the separately enabled research console.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-serif font-bold text-[#986443]">3. Listen blindly</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    Inspect saved clips in <strong>Runs &amp; Audio</strong>. For independent listening, open
-                    the separate research console’s blind workspace before inspecting a run.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-serif font-bold text-[#986443]">4. Read &amp; export</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    Inspect A/B/C/D outcomes in <strong>Reliability Matrix</strong> and download a clean
-                    report in <strong>Report</strong>.
-                  </p>
-                </div>
+              <div className="grid gap-4 py-4 text-sm md:grid-cols-2 xl:grid-cols-4">
+                {[
+                  ["hub","01 · Add audio","Create a private dataset and upload a consenting PCM WAV."],
+                  ["anatomy","02 · Inspect sound","Play the recording and inspect measured features and possible breath regions."],
+                  ["comparison","03 · Compare","Choose two recordings or a reusable acoustic reference and export your observations."],
+                  ["studio","04 · Test meaning","Use the typed benchmark for critical values. Real synthesis and blind listening stay in the gated research console."],
+                ].map(([id,title,desc])=><button key={id} className="workspace-guide-card" type="button" onClick={()=>{setTab(id);setShowHelp(false);}}><strong>{title}</strong><p>{desc}</p><span>Open workspace →</span></button>)}
               </div>
             </motion.section>
           )}
@@ -271,11 +203,14 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
-            className="pt-8"
+            className="pt-1"
           >
-            {["overview", "anatomy", "hub", "comparison", "stress"].includes(tab) && (
-              <Platform tab={tab} session={session} navigate={setTab} selectSample={setPlatformSample} sampleId={platformSample} report={report} runs={runs}/>
-            )}
+            <Suspense fallback={<div className="workspace-panel" role="status">Loading workspace…</div>}>
+              {["overview", "anatomy", "hub", "comparison", "stress"].includes(tab) && (
+                <Platform tab={tab} session={session} navigate={setTab} selectSample={setPlatformSample} sampleId={platformSample} report={report} runs={runs}/>
+              )}
+              {tab==="projects"&&<ProjectsPanel session={session}/>}
+            </Suspense>
 
             {tab === "studio" && (
               <div className="space-y-10">
@@ -632,7 +567,6 @@ export default function App() {
             )}
           </motion.main>
         </AnimatePresence>
-      </div>
-    </div>
+    </WorkspaceShell>
   );
 }

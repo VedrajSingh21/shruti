@@ -1,4 +1,6 @@
 import { cloneElement, useEffect, useId, useRef, useState } from "react";
+import OverviewDashboard from "./OverviewDashboard";
+import { FileAudio, UploadCloud, ArrowRight, Plus } from "lucide-react";
 
 const box = "min-w-0 rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-5 shadow-xs";
 const input = "mt-1 w-full min-w-0 rounded-lg border border-[#986443]/30 bg-white/80 p-2.5 text-sm";
@@ -119,29 +121,6 @@ async function encodeFile(file) {
   return btoa(encoded);
 }
 
-function Overview({state, navigate, report, session}) {
-  const tiles = [
-    ["anatomy","01 · Voice Anatomy","Inspect the acoustic structure of your recordings.","Waveform · spectrogram · pauses · pitch"],
-    ["hub","02 · Shruti Hub","Curate private datasets and acoustic reference profiles.","Validated audio · source provenance"],
-    ["stress","03 · Voice Stress Lab","Investigate repeated audio behavior and Hindi reliability.","Acoustic distributions · controlled benchmarks"],
-    ["comparison","04 · Comparison Lab","Compare measured human and synthetic speech properties.","Saved comparisons · raw metrics"],
-  ];
-  return <>
-    <SectionTitle eyebrow="Shruti · voice AI engineering" title="Listen deeper. Build better.">A developer workbench for understanding—not simply generating—speech. Everything here is driven by locally recorded or supplied evidence.</SectionTitle>
-    <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-      {[["Private datasets",state.datasets.length],["Audio samples",state.samples.length],["Acoustic profiles",state.profiles.length],["Comparisons",state.comparisons.length]].map(([l,n])=><div key={l} className={box}><span className="block font-serif text-3xl">{n}</span><span className={text}>{l}</span></div>)}
-    </div>
-    <div className="grid gap-4 md:grid-cols-2">{tiles.map(([id,name,desc,meta])=><button key={id} type="button" className={`${box} text-left hover:border-[#986443]/70`} onClick={()=>navigate(id)}>
-      <h2 className="font-serif text-xl">{name}</h2><p className={`mt-2 ${text}`}>{desc}</p><small className="mt-4 block font-semibold text-[#986443]">{meta} →</small>
-    </button>)}</div>
-    <div className={`${box} mt-6`}><h2 className="font-serif text-xl">Research &amp; privacy</h2>
-      <p className={`mt-2 ${text}`}>Completed TTS clips: {report?.completed_tts ?? "—"} · Human-resolved pairs: {report?.screening?.N ?? "—"}. Synthetic fixtures and offline measurements are not verified speech findings.</p>
-      <p className={text}>Live provider experiments stay in the gated research console. In a second terminal run <code>run_shruti.bat --research</code> (Windows) or <code>sh run_shruti.sh --research</code>, then <a className="font-semibold text-[#986443] underline" href="http://127.0.0.1:8767/" target="_blank" rel="noreferrer">open the local research lab</a>. Import actual saved run audio into Hub when authorized.</p>
-      <p className={text}>{session?.workspace_lock ? "Local passphrase protection active." : "Single-user loopback workspace. Use --lock for optional passphrase protection on a shared machine."} Recordings and profiles stay local.</p>
-    </div>
-  </>;
-}
-
 function Hub({state, act, navigate, selectSample, runs, busy, reportError, csrf}) {
   const [datasetName,setDatasetName]=useState(""), [description,setDescription]=useState(""), [language,setLanguage]=useState("hi-IN"), [license,setLicense]=useState("Private / not licensed for redistribution");
   const [dataset,setDataset]=useState(""), [sampleName,setSampleName]=useState(""), [source,setSource]=useState("unknown"), [transcript,setTranscript]=useState(""), [rights,setRights]=useState(false), [file,setFile]=useState(null), [run,setRun]=useState("");
@@ -149,7 +128,10 @@ function Hub({state, act, navigate, selectSample, runs, busy, reportError, csrf}
   const [validation,setValidation]=useState(null), [validating,setValidating]=useState(false), [uploading,setUploading]=useState(false);
   const did = state.datasets.some(d=>d.id===dataset) ? dataset : state.datasets[0]?.id || "";
   const samples = state.samples.filter(s=>s.dataset_id===did);
-  function chooseFile(f){setFile(f);setRun("");if(!sampleName)setSampleName(f.name.replace(/\.wav$/i,""));}
+  function chooseFile(f){
+    if(!f || !/\.wav$/i.test(f.name) || f.size>16*1024*1024){reportError("Choose a WAV file (maximum 16 MiB).");return;}
+    setFile(f);setRun("");if(!sampleName)setSampleName(f.name.replace(/\.wav$/i,""));
+  }
   async function submitDataset(e){e.preventDefault();const d=await act("/api/hub/datasets",{name:datasetName,description,language,license_note:license},"Dataset saved.");if(d){setDataset(d.id);setDatasetName("");setDescription("");}}
   async function submitSample(e){
     e.preventDefault();
@@ -172,6 +154,8 @@ function Hub({state, act, navigate, selectSample, runs, busy, reportError, csrf}
   async function createProfile(e){e.preventDefault();const p=await act("/api/hub/profiles",{name:profileName,sample_ids:profileSamples},"Acoustic reference profile saved.");if(p){setProfileName("");setProfileSamples([]);}}
   return <>
     <SectionTitle eyebrow="Pillar 02 · Shruti Hub" title="Build your private speech library.">Create datasets, upload consenting recordings, validate their technical format and save reusable acoustic measurements. Nothing here clones a voice or publishes a recording.</SectionTitle>
+    <div className="workspace-flow-strip"><div><span>01</span><b>Create or select a dataset</b></div><ArrowRight size={16}/><div><span>02</span><b>Add a consenting recording</b></div><ArrowRight size={16}/><div><span>03</span><b>Inspect the measured signal</b></div></div>
+
     <div className="grid gap-4 lg:grid-cols-2">
       <form className={box} onSubmit={submitDataset}><h2 className="font-serif text-xl">Create dataset</h2>
         <div className="mt-4 space-y-3">
@@ -186,7 +170,9 @@ function Hub({state, act, navigate, selectSample, runs, busy, reportError, csrf}
           <Field label="Dataset"><select className={input} value={did} onChange={e=>setDataset(e.target.value)} required>{!state.datasets.length&&<option value="">Create a dataset first</option>}{state.datasets.map(d=><option value={d.id} key={d.id}>{d.name}</option>)}</select></Field>
           <Field label="Sample label"><input required value={sampleName} maxLength={80} onChange={e=>setSampleName(e.target.value)} className={input}/></Field>
           <Field label="Source"><select value={run?"synthetic":source} disabled={!!run} onChange={e=>setSource(e.target.value)} className={input}><option value="unknown">Unknown / test fixture</option><option value="human">Consenting human</option><option value="synthetic">Synthetic / AI</option></select></Field>
-          <Field label="Private PCM WAV (8–48 kHz, mono/stereo, ≤60s, ≤16 MiB)"><input type="file" accept=".wav,audio/wav,audio/x-wav" disabled={busy} onChange={e=>{if(e.target.files[0])chooseFile(e.target.files[0]);}} className={input}/></Field>
+          <div className="workspace-dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy&&e.dataTransfer.files[0])chooseFile(e.dataTransfer.files[0]);}}>
+            <UploadCloud size={26} aria-hidden="true"/><strong>{file?file.name:"Drop your PCM WAV here"}</strong><p>8–48 kHz · mono/stereo · ≤60s · ≤16 MiB</p><Field label="Choose WAV file"><input type="file" accept=".wav,audio/wav,audio/x-wav" disabled={busy} onChange={e=>{if(e.target.files[0])chooseFile(e.target.files[0]);}} className={input}/></Field>
+          </div>
           <Microphone onFile={chooseFile} disabled={busy} reportError={reportError}/>
           {file&&<p className="text-xs text-[#6A6052]">Selected: {file.name}, {(file.size/1024).toFixed(1)} KiB</p>}
           <Field label="Or import a saved research WAV"><select value={run} onChange={e=>{setRun(e.target.value);if(e.target.value){setFile(null);setSampleName("Research run "+e.target.value.slice(0,10));}}} className={input}><option value="">No saved research run selected</option>{runs.filter(r=>r.audio_url).map(r=><option key={r.run_id} value={r.run_id}>{r.case_id} · {r.representation} · {r.run_id.slice(0,8)}</option>)}</select></Field>
@@ -248,7 +234,7 @@ function Spectrogram({spec}) {
   return spec?.values_db?.length?<canvas ref={canvas} width={740} height={180} role="img" aria-label="Relative spectral-energy spectrogram" className="h-auto w-full rounded-lg bg-[#F5F0E7]"/>:<p className={text}>No spectrogram available.</p>;
 }
 
-function Anatomy({state, csrf, sampleId, selectSample, act, busy}) {
+function Anatomy({state, csrf, sampleId, selectSample, act, busy, navigate}) {
   const id=state.samples.some(s=>s.id===sampleId)?sampleId:state.samples[0]?.id||"";
   const [detail,setDetail]=useState(null), [error,setError]=useState(""), [loading,setLoading]=useState(false);
   const [start,setStart]=useState(""),[end,setEnd]=useState(""),[label,setLabel]=useState("unresolved"),[reviewer,setReviewer]=useState(""),[notes,setNotes]=useState(""),[attest,setAttest]=useState(false);
@@ -261,6 +247,7 @@ function Anatomy({state, csrf, sampleId, selectSample, act, busy}) {
   const a=detail?.analysis;
   return <>
     <SectionTitle eyebrow="Pillar 01 · Voice Anatomy" title="Inspect what you hear.">Measure time, amplitude, spectrum, pitch estimates and silence directly. Candidate breath regions are heuristic observations, not proven inhalations. Verify them by listening.</SectionTitle>
+    {!state.samples.length&&<section className="workspace-panel workspace-empty"><FileAudio size={30}/><h3>No recording selected</h3><p>Upload a consenting audio recording or load the example from Overview, then inspect its measurements.</p><button className="workspace-action" type="button" onClick={()=>navigate("hub")}><Plus size={16}/> Add recording</button></section>}
     <section className={box}><Field label="Audio recording"><select value={id} onChange={e=>selectSample(e.target.value)} className={input}>{!state.samples.length&&<option value="">Upload audio in Shruti Hub first</option>}{state.samples.map(s=><option key={s.id} value={s.id}>{s.name} · {s.source}</option>)}</select></Field></section>
     {loading&&<p className="mt-4 text-sm">Loading measured audio…</p>}
     {error&&<p role="alert" className="mt-4 text-sm text-[#986443]">{error}</p>}
@@ -274,7 +261,7 @@ function Anatomy({state, csrf, sampleId, selectSample, act, busy}) {
       </section>
       <section className={`${box} mt-5`}><h2 className="font-serif text-xl">Measured characteristics</h2><div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">{Object.entries(a.metrics).map(([k,v])=><div key={k} className="rounded-lg border border-[#986443]/15 bg-[#F5F0E7] p-3"><p className="font-serif text-xl">{pretty(v)}</p><p className="break-words text-xs text-[#6A6052]">{titleCase(k)}</p></div>)}</div>
         <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-[#6A6052]">{a.warnings?.map((w,i)=><li key={i}>{w}</li>)}</ul>
-        <div className="mt-3 flex flex-wrap gap-2"><button className={secondary} type="button" onClick={()=>saveJSON("shruti-voice-anatomy.json",detail)}>Export JSON</button><a className={secondary} href={"/api/hub/sample/"+id+"/report.csv"} download="shruti-voice-anatomy.csv">Export CSV</a></div>
+        <div className="mt-3 flex flex-wrap gap-2"><button className="workspace-action" type="button" onClick={()=>navigate("comparison")}>Next: compare recordings <ArrowRight size={15}/></button><button className={secondary} type="button" onClick={()=>navigate("hub")}>Add another recording</button><button className={secondary} type="button" onClick={()=>saveJSON("shruti-voice-anatomy.json",detail)}>Export JSON</button><a className={secondary} href={"/api/hub/sample/"+id+"/report.csv"} download="shruti-voice-anatomy.csv">Export CSV</a></div>
       </section>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <section className={box}><h2 className="font-serif text-xl">Candidate breath regions</h2><p className={text}>Listen to a candidate before marking an actual observation.</p><div className="mt-3 max-h-56 overflow-auto">{!a.breath_candidates?.length&&<p className={text}>The heuristic did not identify candidates. That does not prove there were no breaths.</p>}{a.breath_candidates?.map((c,i)=><button key={i} type="button" className="block w-full border-b border-[#986443]/15 py-2 text-left text-xs hover:underline" onClick={()=>{setStart(String(c.start));setEnd(String(c.end));setLabel("unresolved");setAttest(false);seek(c.start,c.end);}}>Candidate {i+1}: {pretty(c.start)}–{pretty(c.end)} s · unverified → Listen</button>)}</div>
@@ -288,7 +275,7 @@ function Anatomy({state, csrf, sampleId, selectSample, act, busy}) {
   </>;
 }
 
-function Compare({state, act, csrf, busy}) {
+function Compare({state, act, csrf, busy, navigate}) {
   const [name,setName]=useState(""), [left,setLeft]=useState(""), [right,setRight]=useState(""), [result,setResult]=useState(null), [error,setError]=useState("");
   const opts=[...state.samples.map(s=>({value:"sample:"+s.id,label:s.name+" · "+s.source})),...state.profiles.map(p=>({value:"profile:"+p.id,label:p.name+" · acoustic aggregate"}))];
   const l=opts.some(o=>o.value===left)?left:opts[0]?.value||"", r=opts.some(o=>o.value===right)?right:opts.find(o=>o.value!==l)?.value||"";
@@ -298,6 +285,7 @@ function Compare({state, act, csrf, busy}) {
   const arm=(kind,id)=>kind==="sample"&&id?<audio controls preload="metadata" className="w-full" src={"/api/hub/audio/"+id}/>:<p className={text}>Acoustic reference profile has no generated audio.</p>;
   return <>
     <SectionTitle eyebrow="Pillar 04 · Comparison Lab" title="Compare recordings, not impressions.">Choose two recordings or an acoustic reference and a recording. All deltas describe measured properties only; they are not naturalness or identity scores.</SectionTitle>
+    {opts.length<2&&<section className="workspace-panel workspace-empty"><FileAudio size={28}/><h3>Add two references first</h3><p>Choose two recordings or a recording and a saved acoustic profile. Add audio in Hub to enable comparison.</p><button type="button" className="workspace-action" onClick={()=>navigate("hub")}>Open Shruti Hub <ArrowRight size={16}/></button></section>}
     <form className={box} onSubmit={compare}>
       <Field label="Experiment name"><input className={input} required value={name} onChange={e=>setName(e.target.value)} maxLength={80}/></Field>
       <div className="mt-4 grid gap-4 md:grid-cols-2"><Field label="Reference"><select className={input} value={l} onChange={e=>setLeft(e.target.value)}>{!opts.length&&<option value="">Add recordings in Hub</option>}{opts.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field><Field label="Candidate"><select className={input} value={r} onChange={e=>setRight(e.target.value)}>{opts.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field></div>
@@ -346,10 +334,10 @@ export default function Platform({tab, session, navigate, selectSample, sampleId
   if(!session)return <section className={box}><h1 className="font-serif text-3xl">Private workspace</h1><p className={text}>Start Shruti using the local launcher to enable recording analysis and persistent data. Design preview cannot access local audio or evidence.</p></section>;
   if(!loaded)return <section className={box}><Notice busy={!error} error={error}/><p className={text}>Loading the private workspace. No audio or provider request is made.</p></section>;
   return <><Notice busy={busy} error={error} message={message}/>
-    {tab==="overview"&&<Overview state={state} navigate={navigate} session={session} report={report}/>}
+    {tab==="overview"&&<OverviewDashboard state={state} navigate={navigate} session={session} report={report} act={act} selectSample={selectSample} busy={busy}/>}
     {tab==="hub"&&<Hub state={state} act={act} navigate={navigate} runs={runs} busy={busy} selectSample={selectSample} reportError={setError} csrf={session.csrf}/>}
-    {tab==="anatomy"&&<Anatomy state={state} csrf={session.csrf} sampleId={sampleId} selectSample={selectSample} act={act} busy={busy}/>}
+    {tab==="anatomy"&&<Anatomy state={state} csrf={session.csrf} sampleId={sampleId} selectSample={selectSample} act={act} busy={busy} navigate={navigate}/>}
     {tab==="stress"&&<Stress state={state} act={act} navigate={navigate} busy={busy}/>}
-    {tab==="comparison"&&<Compare state={state} act={act} csrf={session.csrf} busy={busy}/>}
+    {tab==="comparison"&&<Compare state={state} act={act} csrf={session.csrf} busy={busy} navigate={navigate}/>}
   </>;
 }

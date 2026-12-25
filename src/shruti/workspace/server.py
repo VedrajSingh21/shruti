@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 import secrets
@@ -16,6 +18,7 @@ from ..store import Store
 from ..web import Handler
 from .database import WorkspaceDB
 from .pilot_api import Pilot, evidence_runs
+from .platform_api import Platform, read_platform_json
 from .service import check_pair, create_case, example_project, export_project, new_project
 from .views import GUIDE, case_view, home, page, project_view, report_view
 
@@ -28,6 +31,8 @@ class WorkspaceState:
     pilot: Pilot | None = None
     frontend: Path | None = None
     evidence_dir: Path | None = None
+    platform: Platform | None = None
+    auth_digest: bytes | None = field(default=None, repr=False)
     csrf: str = field(default_factory=lambda: secrets.token_urlsafe(32))
 
 
@@ -42,12 +47,25 @@ class WorkspaceServer(ThreadingHTTPServer):
         suite: Path | None = None,
         frontend: Path | None = None,
         evidence_dir: Path | None = None,
+        hub_path: Path | None = None,
+        workspace_passphrase: str | None = None,
     ):
         pilot = Pilot(suite) if suite is not None and suite.is_file() else None
         if frontend is not None and not (frontend / "index.html").is_file():
             raise ValueError("Frontend not built. Run npm run build inside web/ first.")
+        evidence_dir = evidence_dir or database.parent / "evidence"
+        digest = None
+        if workspace_passphrase is not None:
+            if len(workspace_passphrase) < 8 or len(workspace_passphrase) > 256:
+                raise ValueError("A local workspace passphrase must contain 8–256 characters.")
+            digest = hashlib.sha256(("shruti:" + workspace_passphrase).encode("utf-8")).digest()
         self.state = WorkspaceState(
-            WorkspaceDB(database), pilot, frontend, evidence_dir or database.parent / "evidence"
+            database=WorkspaceDB(database),
+            pilot=pilot,
+            frontend=frontend,
+            evidence_dir=evidence_dir,
+            platform=Platform(hub_path or database.parent / "hub.sqlite3", evidence_dir),
+            auth_digest=digest,
         )
         super().__init__(("127.0.0.1", port), WorkspaceHandler)
 
@@ -63,16 +81,33 @@ class WorkspaceHandler(Handler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("X-Frame-Options", "DENY")
+        if status == 401:
+            self.send_header(
+                "WWW-Authenticate", 'Basic realm="Shruti local workspace", charset="UTF-8"'
+            )
         self.send_header(
             "Content-Security-Policy",
             "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; connect-src 'self'; media-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; "
             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
         if length is not None:
             self.send_header("Content-Length", str(length))
         self.end_headers()
+
+    def _authorized(self):
+        digest = self.server.state.auth_digest
+        if digest is None:
+            return True
+        value = self.headers.get("Authorization", "")
+        if not value.startswith("Basic ") or len(value) > 2048:
+            return False
+        try:
+            raw = base64.b64decode(value[6:], validate=True)
+        except ValueError:
+            return False
+        return secrets.compare_digest(hashlib.sha256(raw).digest(), digest)
 
     def _json(self, data, status=200):
         return self._send(
@@ -122,6 +157,8 @@ class WorkspaceHandler(Handler):
     def do_GET(self):
         if not self._safe_host():
             return self._reject(403)
+        if not self._authorized():
+            return self._reject(401)
         route = urlsplit(self.path).path
         db = self.server.state.database
         csrf = self.server.state.csrf
@@ -137,6 +174,7 @@ class WorkspaceHandler(Handler):
                 return self._json(
                     {
                         "mode": "offline",
+                        "workspace_lock": self.server.state.auth_digest is not None,
                         "csrf": csrf,
                         "pilot_ready": pilot is not None,
                         "dataset_sha256": pilot.digest if pilot else None,
@@ -144,6 +182,16 @@ class WorkspaceHandler(Handler):
                         "saved": db.pilot_check_summary(),
                     }
                 )
+            if route == "/api/hub" or route.startswith("/api/hub/"):
+                try:
+                    payload, media_type = self.server.state.platform.get(route)
+                    if media_type == "json":
+                        return self._json(payload)
+                    return self._send(payload, typ=media_type)
+                except LookupError:
+                    return self._json({"error": "Private resource not found."}, 404)
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 400)
             if route in ("/results.json", "/report.md", "/api/runs"):
                 evidence = Store(self.server.state.evidence_dir)
                 try:
@@ -196,6 +244,23 @@ class WorkspaceHandler(Handler):
             return self._reject(500)
 
     def do_POST(self):
+        if not self._safe_host():
+            return self._reject(403)
+        if not self._authorized():
+            return self._reject(401)
+        route = urlsplit(self.path).path
+        if route.startswith("/api/hub/"):
+            try:
+                data = read_platform_json(self, route)
+                return self._json(self.server.state.platform.post(route, data))
+            except PermissionError as e:
+                return self._json({"error": str(e)}, 403)
+            except LookupError:
+                return self._json({"error": "Private resource not found."}, 404)
+            except (ValueError, TypeError, UnicodeError) as e:
+                return self._json({"error": str(e)}, 400)
+            except (sqlite3.Error, OSError):
+                return self._json({"error": "Local storage operation failed."}, 500)
         data = self._read_form()
         if data is None:
             return self._reject(403)
@@ -238,9 +303,24 @@ class WorkspaceHandler(Handler):
             return self._reject(500)
 
 
-def serve(port: int, database: Path, *, suite=None, frontend=None, evidence_dir=None):
+def serve(
+    port: int,
+    database: Path,
+    *,
+    suite=None,
+    frontend=None,
+    evidence_dir=None,
+    hub_path=None,
+    workspace_passphrase=None,
+):
     server = WorkspaceServer(
-        port, database, suite=suite, frontend=frontend, evidence_dir=evidence_dir
+        port,
+        database,
+        suite=suite,
+        frontend=frontend,
+        evidence_dir=evidence_dir,
+        hub_path=hub_path,
+        workspace_passphrase=workspace_passphrase,
     )
     print(f"Shruti Studio: http://127.0.0.1:{server.server_port}/ (Ctrl+C to stop)", flush=True)
     try:

@@ -8,8 +8,10 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install -e .
 if errorlevel 1 goto fail
+set "LOCK_FLAG="
 if /i "%~1"=="--research" goto research
 if /i "%~1"=="--html" goto html
+if /i "%~1"=="--lock" set "LOCK_FLAG=--lock"
 where npm >nul 2>nul
 if errorlevel 1 (
     echo Node.js/npm not found. Starting the Python project library instead.
@@ -22,17 +24,17 @@ if not exist "web\node_modules\vite\bin\vite.js" (
 call npm --prefix web run build
 if errorlevel 1 goto fail
 echo Open http://127.0.0.1:8766/ in your browser. No API key needed. Ctrl+C to stop.
-".venv\Scripts\python.exe" -m shruti.cli workspace --frontend web/dist
+".venv\Scripts\python.exe" -m shruti.cli workspace --frontend web/dist %LOCK_FLAG%
 exit /b %errorlevel%
 :html
 echo Open http://127.0.0.1:8766/ in your browser. Python workspace mode.
-".venv\Scripts\python.exe" -m shruti.cli workspace
+".venv\Scripts\python.exe" -m shruti.cli workspace %LOCK_FLAG%
 exit /b %errorlevel%
 :research
 ".venv\Scripts\python.exe" -m shruti.cli setup-local --configure
 if errorlevel 1 goto fail
-echo Open http://127.0.0.1:8766/ in your browser. Ctrl+C to stop.
-".venv\Scripts\python.exe" -m shruti.cli console --allow-live
+echo Open http://127.0.0.1:8767/ in your browser. Ctrl+C to stop.
+".venv\Scripts\python.exe" -m shruti.cli console --port 8767 --allow-live
 exit /b %errorlevel%
 :fail
 echo Setup stopped. Read the error above. No live requests have been sent.

@@ -50,6 +50,47 @@ def get_key() -> str:
     return key
 
 
+@app.command("inspect")
+def inspect_audio(path: Path):
+    """Inspect a local PCM WAV; candidate breaths are not confirmed events."""
+    from .acoustics import MAX_WAV_BYTES, analyze_wav
+
+    try:
+        if path.stat().st_size > MAX_WAV_BYTES:
+            raise ValueError("WAV exceeds 16 MiB")
+        out(analyze_wav(path.read_bytes()))
+    except (OSError, ValueError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2) from None
+
+
+@app.command("compare-audio")
+def compare_audio_cli(reference: Path, candidate: Path):
+    """Compare two bounded local WAV recordings without provider requests."""
+    from .acoustics import MAX_WAV_BYTES, analyze_wav
+    from .comparison import compare_audio
+
+    try:
+        if any(p.stat().st_size > MAX_WAV_BYTES for p in (reference, candidate)):
+            raise ValueError("WAV exceeds 16 MiB")
+        out(compare_audio(analyze_wav(reference.read_bytes()), analyze_wav(candidate.read_bytes())))
+    except (ValueError, OSError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2) from None
+
+
+@app.command("hub-validate")
+def hub_validate(dataset_id: str, hub_path: Path = Path("private/hub.sqlite3")):
+    """Verify saved private dataset audio and metadata integrity."""
+    from .workspace.hub import HubDB
+
+    try:
+        out(HubDB(hub_path).validate_dataset(dataset_id))
+    except (LookupError, ValueError, OSError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2) from None
+
+
 @app.command("setup-local")
 def setup_local(
     sentence_dir: Path = Path("private/sentences"),
@@ -91,11 +132,27 @@ def workspace(
     suite: Path = Path("datasets/pilot.json"),
     frontend: Path | None = None,
     evidence_dir: Path = Path("private/evidence"),
+    hub_path: Path | None = None,
+    lock: bool = typer.Option(False, "--lock"),
 ):
-    """Launch the offline Shruti Studio product. No API credentials are required."""
+    """Launch the private Voice AI platform. No provider credentials are required."""
     from .workspace.server import serve
 
-    serve(port, database, suite=suite, frontend=frontend, evidence_dir=evidence_dir)
+    passphrase = None
+    if lock:
+        passphrase = getpass.getpass(
+            "Local workspace passphrase (8+ characters, hidden, not saved): "
+        )
+        typer.echo("Use username shruti and this passphrase in the browser. Loopback only.")
+    serve(
+        port,
+        database,
+        suite=suite,
+        frontend=frontend,
+        evidence_dir=evidence_dir,
+        hub_path=hub_path,
+        workspace_passphrase=passphrase,
+    )
 
 
 @app.command("console")

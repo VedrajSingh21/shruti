@@ -240,3 +240,66 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 @media(max-width:900px){.workspace-hero{grid-template-columns:minmax(0,1fr)}.workspace-hero-art{display:none}.workspace-split{grid-template-columns:minmax(0,1fr)}.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.workspace-hero{min-height:0;padding:21px}.workspace-hero-copy h1{font-size:39px}.workspace-hero-copy p{font-size:14px}.workspace-hero-actions{display:grid;grid-template-columns:1fr}.workspace-hero-badge{font-size:10px}.workspace-metric{gap:9px;padding:10px}.workspace-metric-icon{width:32px;height:32px}.workspace-metric b{font-size:24px}.workspace-tools{grid-template-columns:minmax(0,1fr)}.workspace-step{grid-template-columns:39px minmax(0,1fr);align-items:start}.workspace-step-link{grid-column:2;white-space:normal}.workspace-panel-title{flex-wrap:wrap}.workspace-panel-title .workspace-pill{margin-left:0}.workspace-flow-strip{gap:5px}.workspace-flow-strip div{min-width:100%}.workspace-flow-strip>svg{display:none}}
 @media(prefers-reduced-motion:reduce){.workspace-action,.workspace-secondary,.workspace-tool-card{transition:none}.workspace-tool-card:hover{transform:none}}
+
+/* Dimensional myna and tactile control system. */
+.myna-illustration { display:inline-flex; align-items:center; justify-content:center; }
+.myna-illustration > svg { display:block; width:100%; height:100%; overflow:visible; }
+.workspace-brand-mark { background:linear-gradient(145deg,#fbf6e8,#dcd0ad); box-shadow:inset 0 1px 1px #fff9,0 2px 5px #17181240; }
+.workspace-brand-mark .myna-illustration { width:46px;height:46px; }
+.workspace-hero-art { min-height:252px; isolation:isolate; }
+.workspace-wave-illustration { opacity:.76; margin-top:40px; }
+.workspace-hero-bird {
+  position:absolute; top:-1%; right:4%; width: min(83%,262px); height:auto; aspect-ratio: 280/250;
+  display:grid; place-items:center; border:0; background:transparent; border-radius:0;
+  box-shadow:none; transform:none; z-index:2; pointer-events:none;
+}
+.workspace-hero-myna { width:100%; height:100%; filter:drop-shadow(5px 9px 8px #453a2422); }
+.workspace-art-caption { margin-top:8px; }
+.mascot-status { background:linear-gradient(140deg,#fffdf8,#f4efe3);box-shadow:0 2px 8px #483c2410,inset 0 1px 0 #fff; }
+
+.workspace-action,.workspace-secondary,.workspace-help,.workspace-menu,.workspace-step-link {
+  position:relative; isolation:isolate; transition:box-shadow .2s ease,background .2s ease,border-color .2s ease,color .2s ease;
+}
+.workspace-action {
+  background:linear-gradient(170deg,#3e6c52 0%,#315c48 48%,#254735 100%);
+  border:1px solid #254937; border-bottom-color:#183a2b;
+  box-shadow:0 2px 0 #173a2b,0 5px 13px #234c3924,inset 0 1px 0 #ffffff45;
+}
+.workspace-action:hover:not(:disabled) {
+  background:linear-gradient(170deg,#467a5c,#315c48 48%,#214632);
+  border-color:#264e39; box-shadow:0 2px 0 #173a2b,0 7px 16px #234c3936,inset 0 1px 0 #ffffff50;
+}
+.workspace-action:active:not(:disabled) { box-shadow:0 1px 0 #183a2b,inset 0 2px 5px #152f2450; }
+.workspace-secondary,.workspace-help,.workspace-menu {
+  background:linear-gradient(160deg,#fffefa 0%,#fbf7ed 70%,#f3eddf 100%);
+  border:1px solid #d5c8b4; border-bottom-color:#c6b597;
+  box-shadow:0 1px 0 #c7b698,inset 0 1px 0 white,0 3px 8px #735c3510;
+}
+.workspace-secondary:hover:not(:disabled),.workspace-help:hover,.workspace-menu:hover {
+  background:linear-gradient(160deg,#fffdf4,#f0e7d3);
+  border-color:#bea786;box-shadow:0 2px 0 #b49c7b,inset 0 1px 0 #fff,0 5px 13px #735c3521;
+}
+.workspace-secondary:active:not(:disabled),.workspace-help:active,.workspace-menu:active { box-shadow:inset 0 2px 4px #8e76532e; }
+.workspace-action:disabled,.workspace-secondary:disabled { box-shadow:none; cursor:not-allowed; }
+.workspace-tool-card { box-shadow:0 2px 0 #d8d3c6,0 3px 12px #37342108; transition:box-shadow .2s ease,border-color .2s ease; }
+.workspace-tool-card:hover { box-shadow:0 2px 0 #cfbc9a,0 8px 18px #6352341a;transform:none; }
+.workspace-tool-icon { background:linear-gradient(150deg,#f9efdb,#ded0b7);box-shadow:inset 0 1px 0 #fff9,0 2px 4px #69532c18; }
+.workspace-nav-link.is-active { background:linear-gradient(145deg,#faf3dc,#ece3ca);box-shadow:inset 0 1px 0 #fff8,0 2px 5px #171a1640; }
+.workspace-nav-link:not(.is-active):hover { background:linear-gradient(120deg,#3e4438,#383c32); }
+.workspace-action:focus-visible,.workspace-secondary:focus-visible,.workspace-tool-card:focus-visible,.workspace-menu:focus-visible,.workspace-help:focus-visible { outline:2px solid #a57335;outline-offset:4px; }
+.workspace-nav-link:focus-visible { outline:2px solid #f4cd78;outline-offset:1px; }
+.workspace-hero { box-shadow:0 5px 18px #60563b0d,inset 0 1px 0 #fff8; }
+@media(max-width:900px) {
+  .workspace-hero-art { display:flex; min-height:155px; overflow:hidden; }
+  .workspace-wave-illustration { width: min(78%,390px);margin-top:0; }
+  .workspace-hero-bird { width:min(48%,190px);right:12%;top:-8%; }
+  .workspace-art-caption { margin-top:0;}
+}
+@media(max-width:600px) {
+  .workspace-hero-art { min-height:145px; }
+  .workspace-hero-bird { width:min(60%,170px);right:8%;top:0;}
+  .workspace-wave-illustration { margin-top:28px;width:100%;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .workspace-action,.workspace-secondary,.workspace-tool-card,.workspace-nav-link,.workspace-help,.workspace-menu { transition:none;transform:none!important; }
+}

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useWorkspaceReducedMotion } from "./components/useWorkspaceMotion";
 import gsap from "gsap";
 import { PILOT_CASES, mapPilotCases } from "./data/pilotCases";
 import WorkspaceShell, { currentRoute, ROUTES } from "./components/WorkspaceShell";
@@ -33,7 +34,7 @@ function downloadFile(filename, content, mime) {
 }
 
 export default function App() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useWorkspaceReducedMotion();
   const [tab, changeTab] = useState(currentRoute);
   const [platformSample, setPlatformSample] = useState("");
   const [showHelp, setShowHelp] = useState(false);
@@ -199,10 +200,10 @@ export default function App() {
           <motion.main
             key={tab}
             ref={heroRef}
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 7 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.16 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: "easeOut" }}
             className="pt-1"
           >
             <Suspense fallback={<div className="workspace-panel" role="status">Loading workspace…</div>}>
@@ -353,8 +354,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={handleCheck}
+                          data-motion-interaction
                           disabled={!session?.pilot_ready || selectedCase.held || !fictional || !sandboxInput.trim() || checking}
-                          className="rounded-lg bg-[#292923] px-4 py-2 text-xs font-semibold text-[#F5F0E7] hover:bg-[#3B3B33] disabled:cursor-not-allowed disabled:opacity-40"
+                          className="workspace-action"
                         >
                           {checking ? "Checking…" : "Run check"}
                         </button>

@@ -1,4 +1,7 @@
 import { ArrowRight, ArrowUpRight, AudioWaveform, BookOpen, CheckCircle2, FileText, FlaskConical, FolderOpen, GitCompareArrows, Play, ShieldCheck, UploadCloud } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useWorkspaceReducedMotion } from "./useWorkspaceMotion";
+import gsap from "gsap";
 import { MynaSvg } from "./MynaMascot";
 
 const TOOLS=[
@@ -13,16 +16,31 @@ function SignalIllustration(){
  return <div className="workspace-hero-art" aria-label="Illustration of a listening myna and abstract waveform">
    <svg viewBox="0 0 360 200" role="img" aria-label="Illustrative non-measured waveform" className="workspace-wave-illustration">
       <g fill="none" stroke="#b6a886" opacity=".38"><circle cx="180" cy="100" r="93"/><circle cx="180" cy="100" r="65"/><circle cx="180" cy="100" r="34"/><path d="M11 100H349 M180 10V190" strokeDasharray="4 6"/></g>
-      {heights.map((h,i)=><line key={i} x1={30+i*12} x2={30+i*12} y1={100-h/2} y2={100+h/2} stroke={i%4===0?"#aa7539":"#45614c"} strokeWidth="4" strokeLinecap="round"/>)}
+      {heights.map((h,i)=><line className="workspace-wave-bar" key={i} x1={30+i*12} x2={30+i*12} y1={100-h/2} y2={100+h/2} stroke={i%4===0?"#aa7539":"#45614c"} strokeWidth="4" strokeLinecap="round"/>)}
       <path d="M28 180H332" stroke="#b6a886" strokeDasharray="3 5"/>
    </svg>
-   <div className="workspace-hero-bird"><MynaSvg className="h-20 w-20"/></div>
+   <div className="workspace-hero-bird"><MynaSvg animated className="workspace-hero-myna"/></div>
    <span className="workspace-art-caption">A little bird that listens carefully.</span>
  </div>;
 }
 
 export default function OverviewDashboard({state,navigate,report,session,act,selectSample,busy}){
  const hasAudio=state.samples.length>0;
+ const frame=useRef(null);
+ const reduced=useWorkspaceReducedMotion();
+ useEffect(()=>{
+   if(reduced||!frame.current)return;
+   const ctx=gsap.context(()=>{
+     const tl=gsap.timeline({defaults:{ease:"power3.out"}});
+     tl.fromTo(".workspace-hero-copy > *",{opacity:0,y:13},{opacity:1,y:0,duration:.48,stagger:.065},0)
+       .fromTo(".workspace-hero-art",{opacity:0,y:8},{opacity:1,y:0,duration:.65},.12)
+       .fromTo(".workspace-wave-bar",{scaleY:.25,transformOrigin:"center center"},{scaleY:1,duration:.48,stagger:.018},.32)
+       .fromTo(".workspace-metric",{opacity:0,y:10},{opacity:1,y:0,duration:.36,stagger:.07},.24)
+       .fromTo(".workspace-overview-grid > section",{opacity:0,y:12},{opacity:1,y:0,duration:.44,stagger:.09},.38);
+   },frame);
+   return()=>ctx.revert();
+ },[reduced]);
+
  function viewAudio(id=state.samples[0]?.id){if(id){selectSample(id);navigate("anatomy");}else navigate("hub");}
  async function demo(){const out=await act("/api/hub/demo",{confirm:true},"Artificial calibration recordings added. These are non-speech demo fixtures.");if(out){selectSample(out.sample_ids[0]);navigate("anatomy");}}
  const steps=[
@@ -30,7 +48,7 @@ export default function OverviewDashboard({state,navigate,report,session,act,sel
    {name:"Understand the signal",detail:"Listen, inspect acoustic measurements and annotate actual observations.",ready:state.samples.length>0,icon:AudioWaveform,go:()=>viewAudio(),button:"Inspect recording"},
    {name:"Compare and export",detail:"Choose two recordings or an acoustic reference and save a report.",ready:state.comparisons.length>0,icon:GitCompareArrows,go:()=>navigate("comparison"),button:"Open comparison"},
  ];
- return <>
+ return <div ref={frame} className="workspace-overview">
    <section className="workspace-hero">
      <div className="workspace-hero-copy">
        <span className="workspace-hero-badge"><ShieldCheck size={14}/> Developer workbench · local &amp; private</span>
@@ -67,5 +85,5 @@ export default function OverviewDashboard({state,navigate,report,session,act,sel
      <div className="flex flex-wrap gap-2"><button type="button" className="workspace-secondary" onClick={()=>navigate("studio")}>Try text reliability benchmark <ArrowRight size={15}/></button><button type="button" className="workspace-secondary" onClick={()=>navigate("runs")}>View actual evidence</button><a className="workspace-secondary" href="http://127.0.0.1:8767/" target="_blank" rel="noreferrer">Research console (if running) <ArrowUpRight size={14}/></a></div>
      <p className="workspace-small-note">Start that console separately with <code>run_shruti.bat --research</code> or <code>sh run_shruti.sh --research</code>. {session?.workspace_lock?"Local passphrase protection is active.":"Optional local passphrase protection: --lock."}</p>
    </section>
- </>;
+ </div>;
 }

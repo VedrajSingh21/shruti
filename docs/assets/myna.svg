@@ -1,11 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="Shruti the myna">
-  <path d="M15 56L6 61l15-22" fill="#292923"/>
-  <ellipse cx="38" cy="49" rx="24" ry="20" fill="#986443"/>
-  <path d="M20 53q12-16 29 2q-7 13-24 11" fill="#654b3a"/>
-  <path d="M24 52l13 7 7-8" stroke="#f5f0e7" stroke-width="5" fill="none"/>
-  <circle cx="51" cy="29" r="19" fill="#292923"/>
-  <path d="M63 26l14 6-14 6z" fill="#e4b343"/>
-  <circle cx="57" cy="27" r="6" fill="#e4b343"/>
-  <circle cx="58" cy="27" r="2.6" fill="#292923"/>
-  <path d="M34 66v7m12-7v7m-17 0h10m3 0h10" stroke="#e4b343" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 250" role="img" aria-label="Shruti the Indian myna bird, a dimensional illustration">
+  <defs>
+    <linearGradient id="myna-body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c29a6b"/><stop offset=".33" stop-color="#9f7046"/><stop offset=".73" stop-color="#775139"/><stop offset="1" stop-color="#503729"/>
+    </linearGradient>
+    <radialGradient id="myna-breast" cx=".67" cy=".3" r=".82">
+      <stop offset="0" stop-color="#e0bc8b"/><stop offset=".5" stop-color="#b18257"/><stop offset="1" stop-color="#754b31"/>
+    </radialGradient>
+    <linearGradient id="myna-wing" x1=".8" y1="0" x2=".1" y2=".95">
+      <stop offset="0" stop-color="#946741"/><stop offset=".45" stop-color="#6b4934"/><stop offset=".78" stop-color="#46382d"/><stop offset="1" stop-color="#292b28"/>
+    </linearGradient>
+    <linearGradient id="myna-feather" x1=".9" y1=".1" x2=".2" y2="1">
+      <stop offset="0" stop-color="#73604c"/><stop offset=".43" stop-color="#433c33"/><stop offset="1" stop-color="#212521"/>
+    </linearGradient>
+    <radialGradient id="myna-head" cx=".35" cy=".18" r=".88">
+      <stop offset="0" stop-color="#62645b"/><stop offset=".4" stop-color="#373c36"/><stop offset=".78" stop-color="#242923"/><stop offset="1" stop-color="#181c19"/>
+    </radialGradient>
+    <linearGradient id="myna-tail" x1=".95" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#544c40"/><stop offset=".48" stop-color="#33382f"/><stop offset="1" stop-color="#191e1a"/>
+    </linearGradient>
+    <linearGradient id="myna-bill" x1="0" y1="0" x2="1" y2=".7">
+      <stop offset="0" stop-color="#f6d570"/><stop offset=".45" stop-color="#e8b348"/><stop offset="1" stop-color="#b87d2b"/>
+    </linearGradient>
+    <radialGradient id="myna-eye-skin" cx=".35" cy=".3" r=".8">
+      <stop offset="0" stop-color="#f5d16a"/><stop offset=".72" stop-color="#dca437"/><stop offset="1" stop-color="#a66b24"/>
+    </radialGradient>
+    <radialGradient id="myna-iris" cx=".35" cy=".2" r=".9">
+      <stop offset="0" stop-color="#66503a"/><stop offset=".45" stop-color="#332d25"/><stop offset="1" stop-color="#161a18"/>
+    </radialGradient>
+    <linearGradient id="myna-leg" x1="0" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#f2cf69"/><stop offset=".55" stop-color="#c58c36"/><stop offset="1" stop-color="#8e5928"/>
+    </linearGradient>
+    <linearGradient id="myna-white" x1=".2" y1="0" x2=".6" y2="1">
+      <stop stop-color="#f7f2dc"/><stop offset=".55" stop-color="#d9d0ba"/><stop offset="1" stop-color="#a89d88"/>
+    </linearGradient>
+    <radialGradient id="myna-shadow">
+      <stop stop-color="#53442b" stop-opacity=".28"/><stop offset="1" stop-color="#53442b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Feet stay planted while independent head, body, wing and tail layers move. -->
+  <ellipse cx="145" cy="231" rx="109" ry="13" fill="url(#myna-shadow)"/>
+  <g data-myna-perch="">
+    <path d="M52 225Q89 220 122 223T255 222" fill="none" stroke="#886341" stroke-width="7" stroke-linecap="round"/>
+    <path d="M53 222Q102 218 147 221T252 219" fill="none" stroke="#c09a64" stroke-width="2.8" stroke-linecap="round" opacity=".85"/>
+    <path d="M77 225l18-2m87 1 15-2m22 0 12-1" fill="none" stroke="#67482f" stroke-width="1.3" opacity=".64" stroke-linecap="round"/>
+  </g>
+  <g data-myna-tail="">
+    <path d="M118 157Q103 171 82 191L31 207Q42 193 55 180L90 144Z" fill="#1c211d"/>
+    <path d="M105 147Q90 176 38 198Q30 201 27 200L51 183L84 141Z" fill="url(#myna-tail)"/>
+    <path d="M113 156Q93 187 44 208L40 204Q67 179 94 148Z" fill="url(#myna-tail)"/>
+    <path d="M120 161Q89 195 56 205L53 201L99 154Z" fill="#343b32"/>
+    <path d="M26 200Q40 196 46 193L41 199L29 203Z" fill="url(#myna-white)" opacity=".84"/>
+    <path d="M42 206l14-6 3 2-13 7z" fill="url(#myna-white)" opacity=".75"/>
+    <path d="M55 190Q80 171 93 158M68 191l32-30" stroke="#9c9178" stroke-width=".8" opacity=".27" fill="none" stroke-linecap="round"/>
+  </g>
+  <g data-myna-legs="">
+    <path d="M160 174Q166 190 161 199L163 220" fill="none" stroke="#875f34" stroke-width="6" stroke-linecap="round"/>
+    <path d="M160 177Q165 192 159 199L161 219" fill="none" stroke="url(#myna-leg)" stroke-width="4" stroke-linecap="round"/>
+    <path d="M161 219Q172 218 176 222L180 223M160 220Q169 223 170 225M160 220Q154 222 151 225" fill="none" stroke="url(#myna-leg)" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M137 177Q140 194 133 203L131 222" fill="none" stroke="#895d32" stroke-width="7" stroke-linecap="round"/>
+    <path d="M136 178Q139 194 132 202L130 220" fill="none" stroke="url(#myna-leg)" stroke-width="4.8" stroke-linecap="round"/>
+    <path d="M130 220Q145 218 151 221Q154 223 159 222M130 221Q142 224 145 225M130 220Q121 220 116 224" fill="none" stroke="url(#myna-leg)" stroke-width="2.9" stroke-linecap="round"/>
+    <path d="M156 201l6-1m-4 5 5-1m-5 5 5-1m-6 5 6-1M129 202l6-1m-6 5 5-1m-6 5 5-1m-5 5 5-1" fill="none" stroke="#9c6e39" stroke-width=".8" opacity=".7"/>
+    <path d="M159 222l-2 2m24-1-3 2m-27-1-2 2m-4-1-2 1m-28-1-2 1" fill="none" stroke="#3a3121" stroke-width="1.3" stroke-linecap="round"/>
+  </g>
+  <g data-myna-body="">
+    <path d="M84 148C91 120 122 94 151 88C174 83 197 96 205 123C215 153 204 178 185 188C168 198 144 197 125 191C96 183 80 167 84 148Z" fill="#5b4230"/>
+    <path d="M85 143C97 116 125 95 152 91C175 86 192 100 202 124C215 153 202 178 181 188C157 200 129 190 111 180C90 169 78 158 85 143Z" fill="url(#myna-body)"/>
+    <path d="M169 96C189 105 202 120 207 138C208 151 205 174 188 184Q170 197 147 191Q160 166 158 143Z" fill="url(#myna-breast)" opacity=".96"/>
+    <path d="M188 119Q198 135 197 148M187 130Q198 145 191 160M181 140Q188 155 181 171M176 154Q178 168 169 180" fill="none" stroke="#e9cfa7" stroke-width=".9" stroke-linecap="round" opacity=".52"/>
+    <path d="M189 154q5 10-3 18m-5-3q-2 8-9 13m-6-3q-6 7-12 7m-12-1q-6-1-10-4" fill="none" stroke="#72543a" stroke-width="1" stroke-linecap="round" opacity=".42"/>
+    <g data-myna-wing="">
+      <path d="M92 137C102 113 128 103 150 107C170 110 183 126 173 144C165 159 136 173 107 177C96 178 87 174 83 168Z" fill="#5b3c2d" opacity=".6"/>
+      <path d="M89 137C99 116 124 105 145 108C161 110 176 119 173 138C167 158 137 168 108 173C95 176 85 173 81 168C85 155 87 148 89 137Z" fill="url(#myna-wing)"/>
+      <path d="M126 137Q116 154 88 170Q113 169 138 158Q148 152 157 143Z" fill="url(#myna-feather)"/>
+      <path d="M140 139Q132 157 100 170Q129 166 150 155L162 144Z" fill="url(#myna-feather)"/>
+      <path d="M153 134Q149 151 119 165Q145 159 161 148L171 134Z" fill="url(#myna-feather)"/>
+      <path d="M88 166Q122 155 147 141Q134 154 116 160Q101 166 89 168Z" fill="url(#myna-white)" opacity=".94"/>
+      <path d="M95 151Q114 146 126 134M100 159Q116 154 129 146M115 161Q138 152 148 144M132 159Q151 149 160 140" fill="none" stroke="#9a8d75" stroke-width=".95" opacity=".41" stroke-linecap="round"/>
+      <path d="M96 130Q104 119 124 116Q140 114 152 121" fill="none" stroke="#c89964" stroke-width="2" opacity=".7" stroke-linecap="round"/>
+      <path d="M102 130q7-4 11-2m0-6q9-3 16 0m-13 8q9-4 15-1m7-8q9-1 14 4m-9 4q7 0 12 4m-23-3q6-3 12-1m-37 10q8-6 13-5m-27 8q5-6 10-8m20 7q9-3 14-2" fill="none" stroke="#d7b086" stroke-width="1.15" stroke-linecap="round" opacity=".43"/>
+    </g>
+    <g data-myna-head="">
+      <path d="M148 104C143 91 143 80 146 68C151 47 166 34 186 33C207 31 225 44 233 63C238 74 231 89 225 99Q214 114 199 120C184 125 172 118 163 113Z" fill="#242822"/>
+      <path d="M150 100C143 86 146 66 155 52C163 38 177 35 189 35C208 35 225 50 231 66C235 79 231 91 222 100C211 112 200 118 187 116Q163 115 150 100Z" fill="url(#myna-head)"/>
+      <path d="M154 67Q163 45 182 42Q200 40 212 50" fill="none" stroke="#a4aaa0" stroke-width="2" stroke-linecap="round" opacity=".38"/>
+      <path d="M153 76q2-9 5-13m0 19q3-12 7-17m-3 20q6-11 11-16m-6 24q5-14 12-19m-1 26q5-14 11-20" fill="none" stroke="#8c8e7d" stroke-width=".85" opacity=".3" stroke-linecap="round"/>
+      <path d="M153 93Q165 113 186 116Q179 122 168 116Q155 108 153 93Z" fill="#37392f"/>
+      <path d="M218 62Q229 65 233 72Q247 76 267 81Q250 88 234 88L225 83Z" fill="url(#myna-bill)" stroke="#98712e" stroke-width=".55"/>
+      <path d="M232 79Q248 80 265 81Q249 86 234 86L226 83Z" fill="#d89e38"/>
+      <path d="M233 72Q249 76 260 80" stroke="#ffe6a2" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".9"/>
+      <path d="M235 83Q252 84 264 81" fill="none" stroke="#765022" stroke-width=".8"/>
+      <ellipse cx="239" cy="77" rx="2.2" ry=".85" fill="#805721" transform="rotate(18 239 77)"/>
+      <path d="M194 63C199 55 207 55 216 62Q221 68 215 77Q208 84 197 79Q193 72 190 68Z" fill="#302f25" opacity=".9"/>
+      <path d="M193 62Q202 53 213 61Q220 66 216 76Q208 83 197 77L189 68Z" fill="url(#myna-eye-skin)"/>
+      <path d="M194 63q8-6 15-2" fill="none" stroke="#ffe39b" stroke-width="1.25" opacity=".85" stroke-linecap="round"/>
+      <g data-myna-eye="">
+        <ellipse cx="205" cy="69" rx="5.8" ry="5.4" fill="#201e1a"/>
+        <ellipse cx="205.4" cy="69.2" rx="4.1" ry="4" fill="url(#myna-iris)"/>
+        <ellipse cx="205.8" cy="69.4" rx="2.65" ry="2.8" fill="#111814"/>
+        <circle cx="204" cy="67.5" r="1.45" fill="#fffbea"/>
+        <circle cx="207.3" cy="71" r=".6" fill="#c0ba9b" opacity=".62"/>
+      </g>
+      <path d="M217 89Q210 96 199 100M207 99Q196 108 188 108M181 105q-10-2-16-9" stroke="#6d7060" stroke-width="1" fill="none" opacity=".4" stroke-linecap="round"/>
+    </g>
+  </g>
 </svg>

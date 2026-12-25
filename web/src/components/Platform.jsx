@@ -4,8 +4,8 @@ import { FileAudio, UploadCloud, ArrowRight, Plus } from "lucide-react";
 
 const box = "min-w-0 rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-5 shadow-xs";
 const input = "mt-1 w-full min-w-0 rounded-lg border border-[#986443]/30 bg-white/80 p-2.5 text-sm";
-const button = "rounded-lg bg-[#292923] px-4 py-2.5 text-xs font-semibold text-[#F5F0E7] disabled:cursor-not-allowed disabled:opacity-40";
-const secondary = "rounded-lg border border-[#986443]/35 px-3 py-2 text-xs font-semibold text-[#986443] disabled:opacity-40";
+const button = "workspace-action";
+const secondary = "workspace-secondary";
 const tag = "rounded-full bg-[#986443]/10 px-2 py-1 text-xs font-semibold text-[#986443]";
 const text = "text-sm leading-relaxed text-[#6A6052]";
 

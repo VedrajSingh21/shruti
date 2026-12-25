@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, FolderOpen, AudioWaveform, FlaskConical, GitCompareArrows,
   ListChecks, FileCode2, AudioLines, Table2, FileText, Menu, X, ChevronRight,
   LockKeyhole, BookOpen, ArrowUpRight,
 } from "lucide-react";
 import { MynaMascot, MynaSvg } from "./MynaMascot";
+import { useWorkspaceMotion } from "./useWorkspaceMotion";
 
 const GROUPS = [
   { label: "Workspace", items: [
@@ -34,6 +35,8 @@ export function currentRoute() {
 
 export default function WorkspaceShell({tab,navigate,session,backendConnected,refreshing,showHelp,setShowHelp,mascotState,mascotDetail,children}) {
   const [menu,setMenu]=useState(false);
+  const shellRef=useRef(null);
+  useWorkspaceMotion(shellRef);
   const active=ROUTES.find(r=>r.id===tab)||ROUTES[0];
   const selected=(id)=>{navigate(id);setMenu(false);};
   useEffect(()=>{
@@ -42,7 +45,7 @@ export default function WorkspaceShell({tab,navigate,session,backendConnected,re
     return()=>document.removeEventListener("keydown",dismiss);
   },[]);
   const status=backendConnected?(session?.workspace_lock?"Protected workspace":"Private local workspace"):(refreshing?"Connecting to backend":"Design preview");
-  return <div className="workspace-shell">
+  return <div className="workspace-shell" ref={shellRef}>
     <button type="button" className="workspace-skip" onClick={()=>document.getElementById("workspace-content")?.focus()}>Skip to content</button>
     <header className="workspace-mobile-header">
       <button onClick={()=>selected("overview")} className="workspace-brand-light" type="button" aria-label="Shruti overview"><MynaSvg className="h-9 w-9 shrink-0"/><span>Shruti <small>श्रुति</small></span></button>

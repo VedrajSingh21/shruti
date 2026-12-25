@@ -18,12 +18,16 @@ def console(tmp_path):
 def test_console_privacy_and_no_calls(console):
     state,c,url=console
     h=c.get('/');assert h.status_code==200 and 'No actual runs yet' not in h.text and 'Actual saved audio clips' in h.text
-    assert 'no-store' in h.headers['cache-control'];assert 'frame-ancestors' in h.headers['content-security-policy'];assert 'fixture-model' not in h.text
+    assert h.headers['referrer-policy']=='same-origin';assert 'no-store' in h.headers['cache-control'];assert 'frame-ancestors' in h.headers['content-security-policy'];assert 'fixture-model' not in h.text
     assert c.get('/',headers={'Host':'example.invalid'}).status_code==403
     data={'api_key':'fixture-not-real-secret-123456','csrf':state.csrf}
     assert c.post('/key',data=data).status_code==403
+    assert c.post('/key',data=data,headers={'Origin':'null'}).status_code==403
+    assert c.post('/key',data=data,headers={'Origin':url.replace('127.0.0.1','localhost')}).status_code==403
+    assert c.post('/key',data=data,headers={'Origin':url,'Sec-Fetch-Site':'cross-site'}).status_code==403
+    assert c.post('/key',data=data,headers={'Origin':url,'Host':'example.invalid'}).status_code==403
     assert c.post('/key',data={**data,'csrf':'wrong'},headers={'Origin':url}).status_code==403
-    assert c.post('/key',data=data,headers={'Origin':url}).status_code==303
+    assert c.post('/key',data=data,headers={'Origin':url,'Sec-Fetch-Site':'same-origin'}).status_code==303
     assert state.has_key();assert data['api_key'] not in c.get('/').text
     assert c.post('/run',data={'csrf':state.csrf,'credits':'1000','free_only':'yes'},headers={'Origin':url}).status_code==303
     s=Store(state.store_dir);assert not s.rows() and not s.db.execute('SELECT * FROM reservations').fetchall();s.close()

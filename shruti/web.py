@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
     def _safe_host(self):
         port=self.server.server_port;host=self.headers.get('Host','');return host in (f'127.0.0.1:{port}',f'localhost:{port}')
     def _headers(self,status=200,typ='text/html; charset=utf-8',length=None):
-        self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Frame-Options','DENY');self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+        self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','same-origin');self.send_header('X-Frame-Options','DENY');self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()')
         if length is not None:self.send_header('Content-Length',str(length))
         self.end_headers()
     def _send(self,body:bytes,status=200,typ='text/html; charset=utf-8'):
@@ -77,8 +77,10 @@ class Handler(BaseHTTPRequestHandler):
     def _redirect(self):
         self.send_response(303);self.send_header('Location','/');self.send_header('Cache-Control','no-store');self.end_headers()
     def _read_form(self):
-        port=self.server.server_port
-        if not self._safe_host() or self.headers.get('Origin') not in (f'http://127.0.0.1:{port}',f'http://localhost:{port}'):return None
+        # A no-referrer policy can cause browsers to emit Origin: null on
+        # form navigations. same-origin preserves a real local Origin without
+        # leaking a referrer off-site. Match the exact validated Host.
+        if not self._safe_host() or self.headers.get('Origin') != f"http://{self.headers['Host']}":return None
         if self.headers.get('Sec-Fetch-Site') not in (None,'same-origin','none'):return None
         if not self.headers.get('Content-Type','').startswith('application/x-www-form-urlencoded'):return None
         try:

@@ -84,6 +84,17 @@ def setup_local(
         raise typer.Exit(2)
 
 
+@app.command("workspace")
+def workspace(
+    port: int = 8766,
+    database: Path = Path("private/workspace.sqlite3"),
+):
+    """Launch the offline Shruti Studio product. No API credentials are required."""
+    from .workspace.server import serve
+
+    serve(port, database)
+
+
 @app.command("console")
 def console(
     port: int = 8766,

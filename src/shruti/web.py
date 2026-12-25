@@ -85,6 +85,7 @@ class Console(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server: Console
+    max_request_size = 12000
 
     def log_message(self, *_):
         pass  # no credentials/requests in logs
@@ -144,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 12000:
+            if not 0 < length <= self.max_request_size:
                 return None
             parsed = {
                 k: v[0]

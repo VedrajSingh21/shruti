@@ -224,6 +224,23 @@ pre {
         font-size:12px
     }
 }
+
+header {justify-content:space-between; flex-wrap:wrap; background:var(--white); position:sticky; top:0; z-index:5}
+.brand {display:flex; align-items:center; gap:12px; min-width:200px; text-decoration:none; color:var(--ink)}
+nav {display:flex; align-items:center; gap:4px; flex-wrap:wrap}
+nav a {text-decoration:none; color:var(--muted); font-size:14px; font-weight:600; padding:8px 10px; border-radius:8px}
+nav a[aria-current="page"] {background:var(--ink); color:var(--white)}
+nav a:hover {text-decoration:underline}
+.badge-private {font-size:12px; font-weight:700; color:#38512c; background:#e4eddb; border-radius:20px; padding:5px 10px}
+.hero-panel {background:var(--white); border:1px solid var(--line); padding:30px; border-radius:18px; margin-bottom:20px}
+.workflow {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.workflow .card {margin-top:0}
+.workflow .pill {margin-bottom:10px}
+.grid.four {grid-template-columns:repeat(4,minmax(0,1fr))}
+.table-wrap {overflow:auto}
+:focus-visible {outline:3px solid var(--brown); outline-offset:4px}
+@media(max-width:900px) {header {position:static} .grid.four {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px) {nav {width:100%; gap:2px} nav a {font-size:13px; padding:8px 6px} .hero-panel {padding:18px} .workflow,.grid.four {grid-template-columns:1fr} .badge-private {font-size:11px}}
 """
 # Original code-native illustration, not a real or generated photograph.
 MASCOT = """<svg viewBox="0 0 80 80" role="img" aria-label="Shruti the myna bird"><path d="M15 56L6 61l15-22" fill="#292923"/><ellipse cx="38" cy="49" rx="24" ry="20" fill="#986443"/><path d="M20 53q12-16 29 2q-7 13-24 11" fill="#654b3a"/><path d="M24 52l13 7 7-8" stroke="#f5f0e7" stroke-width="5" fill="none"/><circle cx="51" cy="29" r="19" fill="#292923"/><path d="M63 26l14 6-14 6z" fill="#e4b343"/><circle cx="57" cy="27" r="6" fill="#e4b343"/><circle cx="58" cy="27" r="2.6" fill="#292923"/><path d="M34 66v7m12-7v7m-17 0h10m3 0h10" stroke="#e4b343" stroke-width="3" stroke-linecap="round"/></svg>"""
@@ -233,7 +250,28 @@ def esc(v) -> str:
     return escape(str(v), quote=True)
 
 
+NAVIGATION = (
+    ("Research console", "/", "Overview"),
+    ("Research library", "/corpus", "Corpus"),
+    ("Evidence report", "/results", "Results"),
+    ("Research method", "/method", "Protocol"),
+    ("Blind listening", "/blind", "Blind listening"),
+)
+
+
 def page(title: str, body: str) -> bytes:
+    # Keep blind/reveal pages visually distinct and avoid linking to the scripts.
+    blind = title in ("Blind listening", "Compare after listening")
+    if blind:
+        nav = '<span class="badge-private">Blind listener mode</span>'
+        brand = f'<div class="brand">{MASCOT}<div><strong>Shruti · श्रुति</strong><small>Independent listening</small></div></div>'
+    else:
+        links = []
+        for name, path, label in NAVIGATION:
+            active = ' aria-current="page"' if name == title else ""
+            links.append(f'<a href="{path}"{active}>{label}</a>')
+        nav = f'<nav aria-label="Research workspace">{"".join(links)}</nav><span class="badge-private">Local &amp; private</span>'
+        brand = f'<a class="brand" href="/">{MASCOT}<div><strong>Shruti · श्रुति</strong><small>Speech correctness research</small></div></a>'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -243,8 +281,7 @@ def page(title: str, body: str) -> bytes:
     <style>{STYLE}</style>
 </head>
 <body>
-    <header>{MASCOT}<div><strong>Shruti · श्रुति</strong>
-        <small>A little bird that listens carefully.</small></div></header>
+    <header>{brand}{nav}</header>
     <main>{body}<p class="foot">Private research console · No claimed performance results until human evidence is recorded · No external fonts or trackers</p></main>
 </body>
 </html>""".encode()

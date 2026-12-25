@@ -13,6 +13,7 @@ through an installed package rather than accidentally through the working direct
 | `src/shruti/controls.py` | Consenting human controls and evaluator error counts |
 | `src/shruti/pilot.py`, `starter.py` | Import local drafts and seed public examples without approval |
 | `src/shruti/cli.py`, `web.py` | CLI and local-only research console |
+| `src/shruti/console_view.py`, `dashboard.py` | Presentation, read-only corpus inventory and credential-free aggregates |
 | `tests/` | Offline unit and integration regression tests |
 | `examples/` | Public synthetic examples, not live evidence |
 | `docs/` | Protocol and engineering documentation |

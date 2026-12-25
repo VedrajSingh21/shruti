@@ -134,3 +134,41 @@ def test_console_human_review_and_blind_page(console):
         == 403
     )
     assert "सौ रुपये" not in c.get("/blind").text
+
+
+def test_navigation_and_aggregate_do_not_leak_private_data(console):
+    state, c, url = console
+    key = "fixture-not-real-secret-123456"
+    assert (
+        c.post(
+            "/key", data={"csrf": state.csrf, "api_key": key}, headers={"Origin": url}
+        ).status_code
+        == 303
+    )
+    for path in ("/", "/corpus", "/method", "/results", "/results.json", "/blind"):
+        r = c.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+        assert key not in r.text
+        assert "fixture-model" not in r.text and "fixture-voice" not in r.text
+        assert c.get(path, headers={"Host": "external.invalid"}).status_code == 403
+    assert "Research library." in c.get("/corpus").text
+    assert "No human-resolved screening pairs yet" in c.get("/results").text
+    results = c.get("/results.json").json()
+    assert results["screening"]["N"] == 0
+    assert results["screening"]["regression_rate"] is None
+    assert results["reserved_calls"] == {"tts": 0, "asr": 0, "llm": 0}
+    blind = c.get("/blind").text
+    assert 'href="/corpus"' not in blind and "सौ रुपये" not in blind
+
+
+def test_corpus_summary_omits_private_text_and_held_case(console):
+    state, c, _ = console
+    b, _ = state.read_pair()
+    withheld = b.model_copy(update={"case_id": "P06", "text": "WITHHELD-FIXTURE"})
+    (state.sentence_dir / "P06-baseline.json").write_text(
+        withheld.model_dump_json(), encoding="utf-8"
+    )
+    (state.sentence_dir / "invalid.json").write_text("not-json", encoding="utf-8")
+    html = c.get("/corpus").text
+    assert "P01" in html and "Pending review" in html
+    assert "P06" not in html and "WITHHELD-FIXTURE" not in html and "सौ रुपये" not in html

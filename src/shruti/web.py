@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .console_view import esc, page
+from .dashboard import METHOD_VIEW, corpus_summary, corpus_view, result_view, results_summary
 from .experiment import matched_report, run_one
 from .models import Review, RunSettings, Sentence
 from .provider import ProviderError, Sarvam
@@ -166,6 +167,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._home()
         if route == "/blind":
             return self._blind()
+        if route == "/corpus":
+            return self._send(
+                page("Research library", corpus_view(corpus_summary(state.sentence_dir)))
+            )
+        if route == "/method":
+            return self._send(page("Research method", METHOD_VIEW))
+        if route in ("/results", "/results.json"):
+            with_store = Store(state.store_dir)
+            try:
+                report = results_summary(with_store)
+                if route == "/results.json":
+                    return self._send(json.dumps(report, indent=2).encode(), typ="application/json")
+                return self._send(page("Evidence report", result_view(report)))
+            finally:
+                with_store.close()
         if route.startswith("/audio/"):
             run = route.removeprefix("/audio/")
             if len(run) != 32 or not all(c in "0123456789abcdef" for c in run):
@@ -193,7 +209,8 @@ class Handler(BaseHTTPRequestHandler):
             rows = s.rows()
             stats = matched_report(s)
             num_audio = sum((s.audio / f"{r['run_id']}.wav").is_file() for r in rows)
-            top = f'<div class="eyebrow">Controlled speech research · Day 1</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p><div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
+            top = f'<div class="eyebrow">Controlled speech research · Private workspace</div><h1>Listen carefully.<br>Preserve what matters.</h1><p class="lede">Compare a verified baseline and a controlled text variation. The transcript screens for risk; only independent human listening can confirm what the speech actually said.</p><div class="grid"><div class="metric"><b>{num_audio}</b><span>Actual saved audio clips</span></div><div class="metric"><b>{stats["N"]}</b><span>Human-resolved screening pairs</span></div><div class="metric"><b>{stats["unresolved"]}</b><span>Unresolved or incomplete pairs</span></div></div>'
+            top += '<div class="hero-panel"><h2>Research workspace</h2><p>Review the local corpus, run a controlled pilot and record independent listening. The API key remains in the local Python process.</p><a class="button" href="/corpus">View corpus</a> <a class="button" href="/results">View evidence</a> <a class="button" href="/method">Read protocol</a></div>'
             if state.message:
                 top += f'<p class="notice" role="status">{esc(state.message)}</p>'
             try:
@@ -232,7 +249,10 @@ class Handler(BaseHTTPRequestHandler):
                     '<label>Sarvam API key</label><input required type="password" name="api_key" maxlength="512" autocomplete="off" spellcheck="false">',
                     "Configure in memory",
                 )
-            setup += f'<p class="muted">Private model configuration: {"ready" if config_ready else "missing"}. Access has not been proven until the first successful response.</p>'
+            has_tts = bool(
+                s.db.execute("SELECT 1 FROM events WHERE stage='tts' LIMIT 1").fetchone()
+            )
+            setup += f'<p class="muted">Private model configuration: {"ready" if config_ready else "missing"}. {"TTS access has been proven by a saved successful synthesis." if has_tts else "Access has not been proven until the first successful response."}</p>'
             if not config_ready:
                 setup += '<p class="notice">Stop this console and run setup-local --configure to enter the private model and speaker identifiers from your organizer guide.</p>'
             setup += "</section>"

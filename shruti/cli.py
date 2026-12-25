@@ -24,6 +24,25 @@ def get_key()->str:
     if not key.strip():raise ValueError('API key missing')
     return key
 
+@app.command('setup-local')
+def setup_local(sentence_dir:Path=Path('private/sentences'),config_path:Path=Path('private/runtime.env'),configure:bool=typer.Option(False,'--configure')):
+    """Prepare an unapproved synthetic starter and optional private model configuration."""
+    from .starter import prepare_pair,write_runtime_config
+    from .web import private_config
+    try:
+        result=prepare_pair(sentence_dir)
+        values=private_config(config_path)
+        ready=bool(values.get('SARVAM_TTS_MODEL') and values.get('SARVAM_TTS_VOICE'))
+        if configure and not ready:
+            if config_path.exists():raise ValueError('Incomplete private runtime.env exists; edit it locally rather than overwriting.')
+            typer.echo('Use the exact private model and speaker identifiers from the organizer guide. No API key here.')
+            model=getpass.getpass('Private model identifier (hidden; blank to skip): ').strip()
+            if model:
+                voice=getpass.getpass('Private speaker identifier (hidden): ').strip()
+                write_runtime_config(config_path,model,voice);ready=True
+        out({**result,'private_model_configuration_ready':ready,'live_requests':0})
+    except (ValueError,OSError) as e:typer.echo(str(e),err=True);raise typer.Exit(2)
+
 @app.command('console')
 def console(port:int=8766,store_dir:Path=Path('private/evidence'),sentence_dir:Path=Path('private/sentences'),private_config:Path=Path('private/runtime.env'),allow_live:bool=typer.Option(False,'--allow-live')):
     """Launch a private loopback-only console with no external browser requests."""

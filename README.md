@@ -18,6 +18,20 @@ Shruti is a research harness for measuring whether Indian-language synthesized s
 
 ## Setup (Python 3.11+)
 
+### Fresh clone on Windows
+
+Open PowerShell in the folder where you keep projects:
+
+```powershell
+git clone https://github.com/VedrajSingh21/shruti.git
+cd shruti
+.\run_shruti.bat
+```
+
+For an existing clone, stop the console, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`. The launcher creates a virtual environment, installs the dependencies and initializes a **public synthetic starter pair** locally (INR 100, not the separately reviewed private research corpus). Existing pilot and evidence files are preserved. On the first run, enter the exact private model and speaker identifiers from the organizer guide into the hidden terminal prompts, or leave the model blank for an offline session. Neither the key nor restricted guide is downloaded or embedded in the repository. Enter the key only in the console’s masked input. No API calls occur during setup.
+
+For manual installation:
+
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate
@@ -37,7 +51,7 @@ This is a manually supplied transcript, **not** generated speech or experimental
 
 ### Private research console
 
-Use `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It shows real evidence counts, independent pilot review, blind listening and human judgment without revealing reference values in the listening workspace. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
+Use `shruti setup-local` to initialize the public synthetic starter, then `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It shows real evidence counts, independent pilot review, blind listening and human judgment without revealing reference values in the listening workspace. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
 
 ### Private live experiment setup
 

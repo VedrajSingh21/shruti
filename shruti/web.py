@@ -117,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
             try:b,v=state.read_pair();is_approved=approved(b) and approved(v);pair_available=True
             except (OSError,ValueError):b=v=None;is_approved=False;pair_available=False
             if pair_available:
-                review=f'<section class="card"><span class="pill {"ok" if is_approved else ""}">{"Approved" if is_approved else "Needs independent review"}</span><h2>01 · First controlled pair</h2><div class="row"><div><h3>Baseline</h3><div class="script">{esc(b.text)}</div></div><div><h3>Number format</h3><div class="script">{esc(v.text)}</div></div></div><p>Expected exact target: INR 105,000 (current installment). A fluent independent human must confirm both sentences carry this meaning, with no real personal data.</p>'
+                review=f'<section class="card"><span class="pill {"ok" if is_approved else ""}">{"Approved" if is_approved else "Needs independent review"}</span><h2>01 · First controlled pair</h2><div class="row"><div><h3>Baseline</h3><div class="script">{esc(b.text)}</div></div><div><h3>Number format</h3><div class="script">{esc(v.text)}</div></div></div><p>Expected exact target: {esc("; ".join(f"{a.expected} {a.unit or a.type} ({a.target_role})" for a in b.assertions))}. A fluent independent human must confirm both sentences carry this meaning, with no real personal data.</p>'
                 if not is_approved:review+=self._form('/review','<label>Reviewer alias (actual human)</label><input required type="text" name="reviewer" maxlength="80" autocomplete="off"><div class="checks"><label><input required type="checkbox" name="attest" value="yes">I am an independent fluent Hindi reviewer (or am accurately recording their explicit approval); I verified both displayed sentences, role and exact expected meaning.</label></div>','Record actual review')
                 review+='</section>'
             else:review='<section class="card"><h2>01 · Pilot unavailable</h2><p>Import the private unapproved pilot first. No real requests are enabled.</p></section>'
@@ -127,7 +127,9 @@ class Handler(BaseHTTPRequestHandler):
             if not state.allow_live:setup+='<p class="notice">Offline-only mode. Start explicitly with --allow-live to enable a free-credit pilot.</p>'
             elif key_ready:setup+='<p class="pill ok">Session key configured</p>'+self._form('/clear-key','','Clear session key')
             else:setup+=self._form('/key','<label>Sarvam API key</label><input required type="password" name="api_key" maxlength="512" autocomplete="off" spellcheck="false">','Configure in memory')
-            setup+=f'<p class="muted">Private model configuration: {"ready" if config_ready else "missing"}. Access has not been proven until the first successful response.</p></section>'
+            setup+=f'<p class="muted">Private model configuration: {"ready" if config_ready else "missing"}. Access has not been proven until the first successful response.</p>'
+            if not config_ready:setup+='<p class="notice">Stop this console and run setup-local --configure to enter the private model and speaker identifiers from your organizer guide.</p>'
+            setup+='</section>'
             pilot='<section class="card"><h2>03 · First live run</h2><p>Exactly two freshly synthesized clips followed by two verbatim ASR calls. No retry, no substitution. Call reservations count even if an API request fails. An actual independent review, active key and verified free credits are required.</p>'
             already=bool([r for r in rows if r['phase']=='screening' and r['case_id']=='P01'])
             if state.busy:pilot+='<p class="notice">Run underway. Refresh this page to check status. No duplicate request will be sent.</p>'

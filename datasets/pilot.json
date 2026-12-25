@@ -94,16 +94,7 @@
       "id": "P06",
       "entity_type": "identifier",
       "review_status": "HOLD_PENDING_SYNTHETIC_REPLACEMENT",
-      "expected": {
-        "target_role": "synthetic_phone_id",
-        "characters": "9000001234"
-      },
-      "baseline": "सहायता के लिए नंबर 9000001234 है।",
-      "variants": {
-        "number_format": "सहायता के लिए नंबर 90000 01234 है।",
-        "script": "Sahayata ke liye number 9000001234 hai.",
-        "punctuation": "सहायता के लिए नंबर: 90000-01234 है।"
-      }
+      "notes": "No script or identifier is published while this case is held."
     },
     {
       "id": "P07",

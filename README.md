@@ -117,6 +117,10 @@ shruti/
 See the [architecture guide](docs/architecture.md) for module responsibilities.
 VS Code hides generated dependency and cache folders, not research evidence.
 
+## Public pilot draft
+
+The public synthetic suite in `datasets/pilot.json` contains nine eligible unapproved cases (62 sentences) and an empty held case marker, not measured results. The React preview reads the same source. Run `shruti validate --suite datasets/pilot.json` to check schema and coverage; this does not independently verify sentence meaning. Held scripts and identifier values must remain excluded.
+
 ## Repository boundaries
 
 This repository deliberately does not contain beta names, preview URLs, participant credentials, borrowed voices, private provider configuration, unreviewed pilot materials, or audio. Do not share restricted beta materials. Follow organizer terms before releasing any results, clips, logs or settings; use the public wording “Sarvam's latest TTS model.” All claims must distinguish synthetic test fixtures, automated transcript screens, and human-reviewed actual speech.

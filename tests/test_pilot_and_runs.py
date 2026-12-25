@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -21,6 +22,9 @@ def test_validate_pilot_suite():
     assert info["eligible_sentences"] == 62
     assert info["held_cases"] == ["P06"]
     assert len(info["dataset_sha256"]) == 64
+    data = json.loads(suite.read_text(encoding="utf-8"))
+    held = next(c for c in data["cases"] if c["id"] == "P06")
+    assert not {"expected", "baseline", "variants"} & held.keys()
 
 
 def test_cli_validate_command():

@@ -181,7 +181,7 @@ export default function App() {
                 <div>
                   <p className="font-serif font-bold text-[#986443]">2. Screen &amp; synthesize</p>
                   <p className="mt-1 text-xs leading-relaxed text-[#6A6052]">
-                    Compare how a format change affects critical values, or run live Bulbul v4 Pro synthesis
+                    Compare how a format change affects critical values, or run live Sarvam’s latest TTS model synthesis
                     when the backend is connected.
                   </p>
                 </div>
@@ -231,7 +231,7 @@ export default function App() {
                   <div className="flex gap-6 text-sm">
                     <div>
                       <span className="block font-serif text-2xl">{eligibleCount}/10</span>
-                      <span className="text-xs text-[#6A6052]">Pilot cases ready</span>
+                      <span className="text-xs text-[#6A6052]">Eligible draft cases</span>
                     </div>
                     <div className="border-l border-[#986443]/25 pl-6">
                       <span className="block font-serif text-2xl">{ttsCount}</span>
@@ -383,7 +383,7 @@ export default function App() {
                       <p className="mt-5 border-t border-[#986443]/15 pt-3 text-[11px] text-[#6A6052]">
                         {backendConnected
                           ? "Local Python backend connected."
-                          : "Preview mode — start the local backend with run_shruti.bat --research for live Bulbul v4 Pro audio."}
+                          : "Preview mode — start the local backend with run_shruti.bat --research for live Sarvam’s latest TTS model audio."}
                       </p>
                     </div>
                   </div>
@@ -451,7 +451,7 @@ export default function App() {
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-[#6A6052]">
                     {(report?.run_records ?? 0) === 0
-                      ? "No live Bulbul v4 Pro clips have been generated yet. Once you approve a pair and run synthesis via the backend, every clip, SHA-256 checksum, and verbatim Saaras v4 transcript is logged here."
+                      ? "No live Sarvam’s latest TTS model clips have been generated yet. Once you approve a pair and run synthesis via the backend, every clip, SHA-256 checksum, and verbatim Saaras v4 transcript is logged here."
                       : `${report.run_records} live runs recorded in the evidence ledger.`}
                   </p>
                 </section>

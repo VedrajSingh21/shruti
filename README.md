@@ -24,7 +24,7 @@ Shruti Studio is a local-first speech quality assurance workspace for building c
 - Immutable unique run identifiers, SQLite evidence and a private per-run audio file plus digest, request IDs, warning metadata and call timing. All calls reserve bounded lifetime budget before execution, including failures. Human reviewers record what they heard before seeing the expected value or automated verdict.
 - Matched outcome report with human-resolved A/B/C/D counts and separate unresolved count. Five fresh baseline and five fresh variant runs support a strictly descriptive confirmation rule. This is not a statistical significance test.
 
-## Setup (Python 3.11+)
+## Setup (Python 3.11+; Node.js 22+ recommended for React)
 
 ### Fresh clone on Windows
 
@@ -38,7 +38,9 @@ cd shruti
 
 For an existing clone, stop the running server, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`.
 
-Open **http://127.0.0.1:8766/**. The default launcher starts Shruti Studio in offline mode. Create a project, add a fictional test pair, or open the installment example, then run the offline checker. Projects and comparisons remain in the ignored `private/workspace.sqlite3` across restarts. No model or key prompt appears; existing private runtime configuration and research evidence are untouched.
+Open **http://127.0.0.1:8766/**. The launcher builds the React frontend when Node.js/npm is installed, then serves it together with the Python API on one loopback origin. Select an eligible draft case, use a baseline/variation or paste fictional text, confirm the fictional-data checkbox, and run the typed offline check. The result and history persist in `private/workspace.sqlite3`. The Runs & Audio tab reads the separate local evidence ledger and plays actual saved clips only, while the report downloads the real aggregate. Choose **My projects** for the existing editable project library. No model or key prompt appears. Use `run_shruti.bat --html` or `sh run_shruti.sh --html` to use the Python project library without Node.js.
+
+For frontend development, `npm --prefix web ci` then `npm --prefix web run dev` opens a design-only Vite preview. It intentionally cannot mutate local evidence. To exercise the real checker, run `npm --prefix web run build` then `shruti workspace --frontend web/dist`. Do not relax Host/Origin/CSRF checks or expose the local server to the internet.
 
 When you are ready for the separate research stage, stop Studio and run `run_shruti.bat --research` (Windows) or `sh run_shruti.sh --research` (macOS/Linux). Only this explicit path prompts for private model configuration and enables the gated local research console. No API call occurs merely on startup.
 
@@ -63,7 +65,7 @@ This is a manually supplied transcript, **not** generated speech or experimental
 
 ### Product workspace
 
-Run `shruti workspace` directly after installation. This starts the local frontend, HTTP backend and versioned SQLite database in one process. No third-party credentials are needed. Create a fictional case with a single critical-field assertion and its baseline/variant scripts, then run a written-script check or compare supplied transcripts. Saved input and output are private; export JSON only when you intend to share it. The product deliberately separates this data from actual research evidence.
+Run `shruti workspace` directly for the Python project library, or `shruti workspace --frontend web/dist` after a React build. This starts the local frontend, HTTP backend and versioned SQLite database in one process. No third-party credentials are needed. Create a fictional case with a single critical-field assertion and its baseline/variant scripts, then run a written-script check or compare supplied transcripts. Saved input and output are private; export JSON only when you intend to share it. The product deliberately separates this data from actual research evidence.
 
 ### Private research console (later integration stage)
 

@@ -2,15 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+// Vite is a design preview only. Real checks use the built frontend served
+// by the loopback Python server under the same origin, with CSRF protection.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: {
-    port: 5173,
-    proxy: {
-      "/results.json": "http://127.0.0.1:8766",
-      "/report.md": "http://127.0.0.1:8766",
-      "/audio": "http://127.0.0.1:8766",
-      "/health": "http://127.0.0.1:8766",
-    },
-  },
+  server: { host: "127.0.0.1", port: 5173, strictPort: true },
 });

@@ -46,3 +46,15 @@ marked as offline, not verified speech evidence.
 The existing research engine is a separate later-stage integration.
 The default launcher starts Studio; `--research` starts the separately gated
 research console instead. Neither loopback server is intended for public hosting.
+
+## Connected React Studio
+
+`web/src/App.jsx` is the product UI. The Vite-built static assets are served by
+Python on the same loopback origin as `/api/studio`, `/api/check`,
+`/api/runs`, `/results.json`, `/report.md` and authorized local audio reads.
+There is no cross-port proxy or relaxed CSRF check. The backend selects typed
+assertions from the current pilot revision and stores each manually supplied
+text check in the v2 workspace database. It never treats those checks as
+provider runs or human judgments. `/library` retains the editable project
+workspace. The separate read-only evidence view is labelled, not blind. Actual
+provider experiments and independent listening continue in the research console.

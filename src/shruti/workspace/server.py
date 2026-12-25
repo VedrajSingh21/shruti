@@ -182,6 +182,13 @@ class WorkspaceHandler(Handler):
                         "saved": db.pilot_check_summary(),
                     }
                 )
+            if route == "/api/projects":
+                return self._json({"projects": db.projects()})
+            if m := re.fullmatch(r"/api/projects/" + ID, route):
+                try:
+                    return self._json(export_project(db, m[1]))
+                except LookupError:
+                    return self._json({"error": "Project not found."}, 404)
             if route == "/api/hub" or route.startswith("/api/hub/"):
                 try:
                     payload, media_type = self.server.state.platform.get(route)
@@ -249,6 +256,33 @@ class WorkspaceHandler(Handler):
         if not self._authorized():
             return self._reject(401)
         route = urlsplit(self.path).path
+        if (
+            route == "/api/projects"
+            or route.startswith("/api/projects/")
+            or route.startswith("/api/cases/")
+        ):
+            try:
+                data = read_platform_json(self, route)
+                if any(not isinstance(value, str) for value in data.values()):
+                    raise ValueError("Project form values must be text.")
+                db = self.server.state.database
+                if route == "/api/projects":
+                    return self._json({"id": new_project(db, data)})
+                if route == "/api/projects/example":
+                    return self._json({"id": example_project(db)})
+                if m := re.fullmatch(r"/api/projects/" + ID + r"/cases", route):
+                    return self._json({"id": create_case(db, m[1], data)})
+                if m := re.fullmatch(r"/api/cases/" + ID + r"/checks", route):
+                    return self._json({"id": check_pair(db, m[1], data)})
+                return self._json({"error": "Project action not found."}, 404)
+            except PermissionError as e:
+                return self._json({"error": str(e)}, 403)
+            except LookupError:
+                return self._json({"error": "Project resource not found."}, 404)
+            except (ValueError, TypeError, UnicodeError) as e:
+                return self._json({"error": str(e)}, 400)
+            except (sqlite3.Error, OSError):
+                return self._json({"error": "Local storage operation failed."}, 500)
         if route.startswith("/api/hub/"):
             try:
                 data = read_platform_json(self, route)

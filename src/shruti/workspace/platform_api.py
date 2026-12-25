@@ -16,6 +16,7 @@ from ..acoustics import analyze_wav
 from ..comparison import compare_audio, comparison_csv
 from ..store import Store
 from ..stress import analyze_series, stress_csv
+from .demo import seed_demo
 from .hub import HubDB
 
 MAX_WAV_BYTES = 16 * 1024 * 1024
@@ -28,6 +29,7 @@ class Platform:
         self.hub = HubDB(path)
         self.evidence_dir = evidence_dir
         self.analysis_slot = threading.BoundedSemaphore(1)
+        self.demo_lock = threading.Lock()
 
     def summary(self):
         return {
@@ -187,6 +189,11 @@ class Platform:
         raise LookupError("No such private platform resource.")
 
     def post(self, route, data):
+        if route == "/api/hub/demo":
+            if data.get("confirm") is not True:
+                raise ValueError("Confirm adding the clearly labelled artificial demo recordings.")
+            with self.demo_lock:
+                return seed_demo(self.hub, self._analyse)
         if route == "/api/hub/datasets":
             return self.hub.create_dataset(
                 self.required(data, "name"),

@@ -8,6 +8,11 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install -e .
 if errorlevel 1 goto fail
+if /i "%~1"=="--research" goto research
+echo Open http://127.0.0.1:8766/ in your browser. No API key needed. Ctrl+C to stop.
+".venv\Scripts\python.exe" -m shruti.cli workspace
+exit /b %errorlevel%
+:research
 ".venv\Scripts\python.exe" -m shruti.cli setup-local --configure
 if errorlevel 1 goto fail
 echo Open http://127.0.0.1:8766/ in your browser. Ctrl+C to stop.

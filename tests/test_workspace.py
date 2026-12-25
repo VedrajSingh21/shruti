@@ -83,6 +83,9 @@ def test_product_workflow_persists_and_never_calls_provider(launch, monkeypatch)
     s2, c2, _ = launch()
     assert s2.state.database.path == s.state.database.path
     exported = c2.get(p + "/export").json()
+    report = c2.get(p + "/report")
+    assert report.status_code == 200 and "Latest saved comparison per case" in report.text
+    assert "Supplied-transcript comparisons" in report.text
     assert exported["speech_evidence"] is False
     saved = exported["cases"][0]
     assert saved["baseline"]["review"] is None and saved["variant"]["review"] is None

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from ..web import Handler
 from .database import WorkspaceDB
 from .service import check_pair, create_case, example_project, export_project, new_project
-from .views import GUIDE, case_view, home, page, project_view
+from .views import GUIDE, case_view, home, page, project_view, report_view
 
 ID = r"([0-9a-f]{32})"
 
@@ -73,6 +73,8 @@ class WorkspaceHandler(Handler):
                     json.dumps(p, ensure_ascii=False, indent=2).encode(),
                     typ="application/json; charset=utf-8",
                 )
+            if m := re.fullmatch(r"/projects/" + ID + r"/report", route):
+                return self._send(report_view(export_project(db, m[1])))
             if m := re.fullmatch(r"/projects/" + ID, route):
                 return self._send(project_view(db.project(m[1]), csrf))
             if m := re.fullmatch(r"/cases/" + ID, route):

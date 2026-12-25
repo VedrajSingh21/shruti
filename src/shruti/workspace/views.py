@@ -127,7 +127,7 @@ def project_view(p, csrf, *, message=""):
     body = f'<a href="/">← All projects</a><h1>{esc(p["name"])}</h1><p class="lede">{esc(p["description"])}</p>'
     if message:
         body += f'<p class="notice" role="alert">{esc(message)}</p>'
-    body += f'<div class="section-title"><h2>Test cases · {len(p["cases"])}</h2><a class="button secondary" href="/projects/{pid}/export" download>Export private JSON</a></div><div class="list">'
+    body += f'<div class="section-title"><h2>Test cases · {len(p["cases"])}</h2><div class="inline"><a class="button secondary" href="/projects/{pid}/report">Project report</a><a class="button secondary" href="/projects/{pid}/export" download>Export private JSON</a></div></div><div class="list">'
     for c in p["cases"]:
         a = c["baseline"].assertions[0]
         body += f'<a class="item" href="/cases/{c["id"]}"><div><strong>{esc(c["name"])}</strong><small>{esc(a.target_role)} · {esc(a.expected)} {esc(a.unit or "")} · {esc(c["variant"].representation.replace("_", " "))}</small></div><span class="badge pending">Draft</span></a>'
@@ -162,6 +162,36 @@ STATUS = {
     "unresolved_evaluation": ("Unresolved", "pending"),
     "ambiguous_input": ("Ambiguous input", "pending"),
 }
+
+
+def report_view(report):
+    project = report["project"]
+    pid = project["id"]
+    cases = report["cases"]
+    rows = [k for c in cases for k in c["checks"]]
+    scripts = sum(k["source"] == "script" for k in rows)
+    manual = sum(k["source"] == "manual_transcript" for k in rows)
+    body = f'<a href="/projects/{pid}">← Test library</a><h1>{esc(project["name"])} report</h1>'
+    body += f'<div class="grid"><div class="metric"><b>{len(cases)}</b><span>Draft cases</span></div><div class="metric"><b>{scripts}</b><span>Written-script comparisons</span></div><div class="metric"><b>{manual}</b><span>Supplied-transcript comparisons</span></div></div>'
+    body += '<p class="notice">Offline workflow report, not an accuracy benchmark. Repeated checks are separate comparisons and no audio was generated.</p>'
+    body += '<h2>Latest saved comparison per case</h2><div class="list">'
+    for c in cases:
+        latest = c["checks"][0] if c["checks"] else None
+        if latest:
+            a, b = (
+                STATUS.get(latest[key]["status"], ("Unresolved", "pending"))
+                for key in ("baseline_result", "variant_result")
+            )
+            result = f'<span class="badge {a[1]}">Baseline: {a[0]}</span> <span class="badge {b[1]}">Variant: {b[0]}</span>'
+            source = "Written scripts" if latest["source"] == "script" else "Supplied transcripts"
+        else:
+            result = '<span class="badge pending">Not checked</span>'
+            source = "No comparison"
+        body += f'<a class="item" href="/cases/{c["id"]}"><div><strong>{esc(c["name"])}</strong><small>{source} · {len(c["checks"])} saved comparisons</small><div>{result}</div></div><span class="arrow" aria-hidden="true">↗</span></a>'
+    if not cases:
+        body += '<p class="muted">Add your first test case to populate the report.</p>'
+    body += f'</div><a class="button secondary" href="/projects/{pid}/export" download>Export private JSON</a>'
+    return page("Project report", body)
 
 
 def result_card(label, text, result):

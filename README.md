@@ -2,11 +2,19 @@
 
 *A little bird that listens carefully.*
 
-Shruti is a research harness for measuring whether Indian-language synthesized speech preserves critical information across controlled changes in a script. It uses Sarvam's latest TTS model and Saaras verbatim transcription; deterministic typed extraction screens the transcript, and independent human listening determines whether the speech itself was correct. It is not a voice-agent product, a clinical tool, a speech certification service, or an accuracy claim about any model.
+Shruti Studio is a local-first speech quality assurance workspace for building controlled test cases and investigating whether Indian-language synthesized speech preserves critical information. The product foundation is fully offline; the separate research engine is designed for controlled provider experiments. It uses Sarvam's latest TTS model and Saaras verbatim transcription; deterministic typed extraction screens the transcript, and independent human listening determines whether the speech itself was correct. It is not a voice-agent product, a clinical tool, a speech certification service, or an accuracy claim about any model.
 
-**Current status:** implementation and offline regression suite; no live synthesis, independent listener results, or model-performance claims have been recorded in the public repository. The organizer's preview instructions and model/voice identifiers are private and not included. Audio, transcript evidence, reviewer records, private corpus, credentials, and run metadata are excluded from Git.
+**Current status:** executable offline product (project management, paired script drafting, deterministic text checks, SQLite persistence and private report export); no live synthesis, independent listener results, or model-performance claims have been recorded in the public repository. The organizer's preview instructions and model/voice identifiers are private and not included. Audio, transcript evidence, reviewer records, private corpus, credentials, and run metadata are excluded from Git.
 
-## What the first implementation does
+## What the product foundation does
+
+- Create named projects and save fictional test cases with baseline and variant scripts, exact expected values and role anchors.
+- Generate draft ASCII/Devanagari digit representations without an LLM, or write custom variants.
+- Run script checks and compare manually supplied transcripts, with matches, potential mismatches and unresolved outcomes visible side by side.
+- Save checks persistently in SQLite and export a private JSON project report. Offline comparisons are never counted as live speech evidence.
+- Start the entire product without API credentials, billing, private model configuration or an external database.
+
+## Existing research engine
 
 - Same-content baseline/variant pairs with strict human approval bound to each exact sentence hash.
 - REST text-to-speech with an explicitly configured model and voice; fixed language, pace, pitch, loudness and WAV output. No fallback model, automatic retries or assumed free quota.
@@ -28,7 +36,11 @@ cd shruti
 .\run_shruti.bat
 ```
 
-For an existing clone, stop the console, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`. The launcher creates a virtual environment, installs the dependencies and initializes a **public synthetic starter pair** locally (INR 100) and eight additional fictional example cases covering dates, times, identifiers, measurements and currency. These are unapproved examples, not the separately reviewed private research corpus or performance evidence. Existing pilot and evidence files are preserved. On the first run, enter the exact private model and speaker identifiers from the organizer guide into the hidden terminal prompts, or leave the model blank for an offline session. Neither the key nor restricted guide is downloaded or embedded in the repository. Enter the key only in the console’s masked input. No API calls occur during setup.
+For an existing clone, stop the running server, run `git pull --ff-only`, then launch the same batch file. On macOS/Linux use `sh run_shruti.sh`.
+
+Open **http://127.0.0.1:8766/**. The default launcher starts Shruti Studio in offline mode. Create a project, add a fictional test pair, or open the installment example, then run the offline checker. Projects and comparisons remain in the ignored `private/workspace.sqlite3` across restarts. No model or key prompt appears; existing private runtime configuration and research evidence are untouched.
+
+When you are ready for the separate research stage, stop Studio and run `run_shruti.bat --research` (Windows) or `sh run_shruti.sh --research` (macOS/Linux). Only this explicit path prompts for private model configuration and enables the gated local research console. No API call occurs merely on startup.
 
 For manual installation:
 
@@ -49,7 +61,11 @@ shruti screen-text examples/installment-baseline.json 'आपकी किस्
 
 This is a manually supplied transcript, **not** generated speech or experimental evidence.
 
-### Private research console
+### Product workspace
+
+Run `shruti workspace` directly after installation. This starts the local frontend, HTTP backend and versioned SQLite database in one process. No third-party credentials are needed. Create a fictional case with a single critical-field assertion and its baseline/variant scripts, then run a written-script check or compare supplied transcripts. Saved input and output are private; export JSON only when you intend to share it. The product deliberately separates this data from actual research evidence.
+
+### Private research console (later integration stage)
 
 Use `shruti setup-local` to initialize the public synthetic starter, then `shruti console` to open the loopback-only workspace at http://127.0.0.1:8766. It includes an overview, local corpus inventory, protocol, aggregate evidence dashboard and separate blind listening workspace. The results view can download aggregate JSON without raw audio, model/voice identifiers, transcripts or API keys; inspect it before sharing. Independent pilot review and human judgment remain required. It has no external fonts or browser network requests by default. To enable the explicitly approved first live pair use `shruti console --allow-live --private-config private/runtime.env`; the private configuration contains organizer-assigned identifiers, not secrets. Enter your API key in the masked field directly, never paste your entire environment file. The key stays in process memory for up to 30 minutes and is cleared after the attempt. The first pair runs only after independent review and explicit free-credit confirmation. Do not expose the console to the internet, reverse proxy or tunnel. The console is a local tool, not a security boundary between different people sharing the same computer.
 
@@ -73,7 +89,15 @@ See [research protocol](docs/protocol.md) for sampling, controls, limitations an
 
 ## Public project website
 
-The static, responsive project page is in `docs/index.html`. It contains an offline illustrative example only: no real API requests, private settings, raw evidence or credentials. Preview locally with `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then visit `http://127.0.0.1:8080/`. To publish using GitHub Pages, choose **Deploy from a branch**, `main`, `/docs` in repository Settings → Pages. Do not publish `private/`, expose the live local console, or put an API key in static files. The local research console is the only browser interface for actual experiments.
+The static, responsive project page is in `docs/index.html`. It contains an offline illustrative example only: no real API requests, private settings, raw evidence or credentials. Preview locally with `python -m http.server 8080 --bind 127.0.0.1 --directory docs`, then visit `http://127.0.0.1:8080/`. To publish using GitHub Pages, choose **Deploy from a branch**, `main`, `/docs` in repository Settings → Pages. Do not publish `private/`, expose the live local console, or put an API key in static files. The local research console is the only browser interface for actual experiments; Studio is the offline product workspace. Do not expose either local server publicly.
+
+## Build order
+
+1. Product frontend: Studio projects, cases and comparison views.
+2. Backend: typed draft validation and deterministic checking.
+3. Data and server: local versioned SQLite and loopback HTTP, no external database or fees.
+4. Provider integration: connect the existing separately gated Sarvam research engine to Studio after the offline foundation is validated; independent review, free-credit authorization and real listening remain required.
+5. Deployment: public informational website on GitHub Pages and locally executable Studio. Public live backend deployment requires separate access control, quota governance and organizer permission; do not publish the private API or credentials.
 
 ## Repository layout
 

@@ -12,6 +12,10 @@ through an installed package rather than accidentally through the working direct
 | `src/shruti/experiment.py` | Controlled runs, matched reports and confirmation rules |
 | `src/shruti/controls.py` | Consenting human controls and evaluator error counts |
 | `src/shruti/pilot.py`, `starter.py` | Import local drafts and seed public examples without approval |
+| `src/shruti/workspace/views.py` | Product frontend: projects, test-case editor, comparison history |
+| `src/shruti/workspace/service.py` | Draft validation, deterministic variants and typed comparison |
+| `src/shruti/workspace/database.py` | Versioned SQLite database, immutable draft and check records |
+| `src/shruti/workspace/server.py` | Loopback-only HTTP routing, origin and CSRF checks |
 | `src/shruti/cli.py`, `web.py` | CLI and local-only research console |
 | `src/shruti/console_view.py`, `dashboard.py` | Presentation, read-only corpus inventory and credential-free aggregates |
 | `src/shruti/lab.py` | Pair eligibility, exact review, conservative budgets and confirmation plans |
@@ -29,3 +33,16 @@ No API key or provider identifier should be committed. The generated virtual
 environment, build metadata and caches are hidden in VS Code's Explorer but not
 deleted. Private evidence remains available locally; it is omitted from search
 and Git.
+
+## Offline product data flow
+
+Browser → same-origin forms → Studio server → typed service → SQLite.
+The service calls the local normalizer, with no provider credentials or provider requests.
+Projects own draft cases, each case owns immutable saved comparisons; foreign keys
+prevent orphan rows. The database is separate from the evidence ledger. Restarting
+Studio keeps the draft library and check history. Exported records are explicitly
+marked as offline, not verified speech evidence.
+
+The existing research engine is a separate later-stage integration.
+The default launcher starts Studio; `--research` starts the separately gated
+research console instead. Neither loopback server is intended for public hosting.

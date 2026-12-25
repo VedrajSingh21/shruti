@@ -67,6 +67,24 @@ For actual consenting human control recordings use `shruti control-recording` wi
 
 See [research protocol](docs/protocol.md) for sampling, controls, limitations and publication boundaries.
 
+## Repository layout
+
+```text
+shruti/
+├── src/shruti/    # Installable application and research engine
+├── tests/         # Offline regression tests
+├── docs/          # Protocol and architecture
+├── examples/      # Public synthetic example inputs
+├── scripts/       # Repository safety tooling
+├── private/       # Local only; ignored by Git
+├── pyproject.toml
+├── run_shruti.bat
+└── run_shruti.sh
+```
+
+See the [architecture guide](docs/architecture.md) for module responsibilities.
+VS Code hides generated dependency and cache folders, not research evidence.
+
 ## Repository boundaries
 
 This repository deliberately does not contain beta names, preview URLs, participant credentials, borrowed voices, private provider configuration, unreviewed pilot materials, or audio. Do not share restricted beta materials. Follow organizer terms before releasing any results, clips, logs or settings; use the public wording “Sarvam's latest TTS model.” All claims must distinguish synthetic test fixtures, automated transcript screens, and human-reviewed actual speech.

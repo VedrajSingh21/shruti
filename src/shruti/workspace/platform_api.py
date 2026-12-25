@@ -12,6 +12,7 @@ import secrets
 import threading
 from pathlib import Path
 
+from ..acoustic_model import inspect_signal, model_info
 from ..acoustics import analyze_wav
 from ..comparison import compare_audio, comparison_csv
 from ..store import Store
@@ -157,6 +158,8 @@ class Platform:
 
     def get(self, route):
         """Return (payload, media type) for a validated local platform path."""
+        if route == "/api/hub/model":
+            return model_info(), "json"
         if route == "/api/hub":
             return self.summary(), "json"
         if m := re.fullmatch(r"/api/hub/dataset/" + ID + r"/validate", route):
@@ -189,6 +192,16 @@ class Platform:
         raise LookupError("No such private platform resource.")
 
     def post(self, route, data):
+        if route == "/api/hub/model-inspect":
+            sid = self.required(data, "sample_id")
+            if not re.fullmatch(ID, sid):
+                raise ValueError("Invalid sample identifier.")
+            if not self.analysis_slot.acquire(blocking=False):
+                raise ValueError("An acoustic analysis is underway; try again when finished.")
+            try:
+                return inspect_signal(self.hub.read_audio(sid))
+            finally:
+                self.analysis_slot.release()
         if route == "/api/hub/demo":
             if data.get("confirm") is not True:
                 raise ValueError("Confirm adding the clearly labelled artificial demo recordings.")

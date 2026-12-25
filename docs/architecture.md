@@ -61,6 +61,7 @@ provider experiments and independent listening continue in the research console.
 
 ## Four-pillar platform
 
+- `acoustic_model.py`: original learned acoustic triage over bounded WAV windows, immutable packaged JSON weights and model/audio digests. CPU inference, synthetic calibration only; separate from human annotations.
 - `acoustics.py`: bounded integer PCM WAV parser, waveform/energy/pitch/spectrogram, heuristic pause and breath regions, explicit settings and limitations.
 - `workspace/hub.py`: separate private SQLite database for datasets, validated raw audio BLOBs, source attestations, digests, profiles, annotations, comparison records and referential safeguards.
 - `comparison.py`: descriptive measured values, raw signed differences, event summaries, deterministic JSON and CSV.
@@ -82,3 +83,7 @@ Studio is loopback-only on 8766, optional process-scoped passphrase lock. The se
 The original layered myna SVG in `docs/assets/myna.svg` is the visual source for the workspace brand, header mascot and home hero. The React component scopes SVG gradient IDs per instance and animates its independent body, head, eye, wing and tail joints with GSAP. The branch and feet stay anchored. Idle loops pause when offscreen or the tab is hidden, are cleaned up at unmount, and stop on reduced-motion preference changes. Button feedback is delegated at the shell and never delays an action or replaces native keyboard focus.
 
 The public hero uses an independently animated copy of the same authored vector artwork, with a static `picture` source for reduced motion. No additional tracking, remote assets or provider requests are involved.
+
+## Model training and serving
+
+`scripts/train_signal_model.py` generates three independent seeded non-speech calibration splits and fits a softmax classifier; validation selects an abstention threshold before final evaluation. `/api/hub/model` exposes packaged metadata, and the same-origin CSRF-protected `POST /api/hub/model-inspect` reads only a selected local sample. The analysis semaphore bounds concurrent computation. No private sample is used for training, no external requests execute, and model predictions never write annotations or research evidence. See the [model card](signal-model.md).

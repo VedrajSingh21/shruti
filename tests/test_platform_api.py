@@ -83,6 +83,17 @@ def test_private_platform_end_to_end(tmp_path):
             assert c.get("/api/hub/audio/" + "0" * 32).status_code == 404
             assert c.get("/api/hub/dataset/" + did + "/validate").json()["valid"] is True
             assert c.get("/api/hub/sample/" + a["id"] + "/report.csv").status_code == 200
+            metadata = c.get("/api/hub/model").json()
+            assert metadata["training"]["synthetic_only"] is True
+            assert c.post("/api/hub/model-inspect", json={"sample_id": a["id"]}).status_code == 403
+            assert post("model-inspect", {"sample_id": "../bad"}).status_code == 400
+            assert post("model-inspect", {"sample_id": "0" * 32}).status_code == 404
+            prediction = post("model-inspect", {"sample_id": a["id"]})
+            assert prediction.status_code == 200, prediction.text
+            assert prediction.json()["model_sha256"] == metadata["sha256"]
+            assert prediction.json()["audio_sha256"] == a["sha256"]
+            assert prediction.json()["counts"]["periodic_signal"] >= 8
+            assert c.get("/api/hub/sample/" + a["id"]).json()["annotations"] == []
             # Unverified test signal, not a human breath claim.
             ann = {
                 "sample_id": a["id"],

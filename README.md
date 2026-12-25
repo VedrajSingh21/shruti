@@ -24,12 +24,29 @@ The responsive workspace navigation groups tools by purpose. Shareable hash rout
 
 | Pillar | Implemented local workflow |
 | --- | --- |
-| Voice Anatomy | Upload bounded integer PCM WAV, inspect waveform, compact spectrogram, RMS/energy, pitch estimates, clipping, detected pauses and unverified breath candidates. Manually annotate an interval only after listening; export JSON/CSV. |
+| Voice Anatomy | Run our original CPU-trained Signal model for acoustic triage; upload bounded integer PCM WAV, inspect waveform, compact spectrogram, RMS/energy, pitch estimates, clipping, detected pauses and unverified breath candidates. Manually annotate an interval only after listening; export JSON/CSV. |
 | Shruti Hub | Private datasets, technical integrity validation, WAV and optional transcript storage, source/rights attestations, SHA-256 provenance, reusable acoustic reference profiles and controlled deletion. Profiles contain measured properties, not voice clones. |
 | Voice Stress Lab | Existing typed Hindi critical-field checker, synthetic pilot, controlled provider experiments and repeat confirmation through the research console. Offline acoustic repeated-series analysis and private reports preserve uncertainty and separate candidate from verified observations. |
 | Comparison Lab | Compare two recordings or a saved acoustic profile and a recording, inspect raw values and signed differences, save experiments, export JSON/CSV, play actual stored audio. No artificial naturalness score. |
 
 A single-recording heuristic is not a validated breath detector. Pitch and activity estimates can fail for noise, silence, clipped or multi-speaker audio. Compare matched text, voices, conditions, and settings; use repeated trials and independent listening. The project includes a public informational site and a locally executable product, **not** a public multi-user audio-upload service.
+
+## Our own model: Shruti Signal v1
+
+Shruti includes an original lightweight acoustic classifier fitted from scratch
+on CPU, without a paid API or borrowed recordings. In Voice Anatomy, run the
+model on a saved recording to locate quiet, periodic and noise-like 80 ms
+signal windows; listen to the result and export it with model/audio digests.
+It abstains on low scores or out-of-range features. The held-out calibration
+set achieved 478/480 correct windows (2 abstentions), using **artificial
+non-speech signals only**; real speech or breath-detection accuracy is unknown.
+See the [model card](docs/signal-model.md) for the reproducible training
+procedure, full results and limitations.
+
+```bash
+shruti model-info
+shruti model-inspect recording.wav
+```
 
 ## What the product foundation does
 
@@ -43,7 +60,7 @@ A single-recording heuristic is not a validated breath detector. Pitch and activ
 
 - Default Studio binds to loopback only. This is a single-user workspace, not a public service. On a shared machine run `run_shruti.bat --lock` (or `sh run_shruti.sh --lock`); set a local passphrase in the hidden terminal prompt and use username `shruti` in your browser. Passphrase protection is process-scoped and does not encrypt data at rest. Do not reuse an online account password.
 - Raw WAVs and derivatives live in ignored `private/hub.sqlite3` with bounded total storage; separate project and research evidence databases remain intact. No raw audio or keys are sent to the browser beyond explicitly requested local playback. No provider call is made by Voice Anatomy, Hub or Comparison Lab.
-- WAV validation accepts standard integer PCM, 8–48 kHz, mono/stereo, up to 60 seconds and 16 MiB. The browser recorder requires explicit microphone permission, stops automatically and saves a WAV only after you confirm rights and click upload. No audio is used for training.
+- WAV validation accepts standard integer PCM, 8–48 kHz, mono/stereo, up to 60 seconds and 16 MiB. The browser recorder requires explicit microphone permission, stops automatically and saves a WAV only after you confirm rights and click upload. No uploaded or human audio is used for training; Signal v1 uses generated calibration signals only.
 - Delete a comparison/profile before deleting its referenced recordings. Deletion removes active records; it is not a forensic secure-erase guarantee. Public community publishing will require moderation, licenses and real multi-user authentication.
 
 ## Existing research engine
@@ -171,7 +188,7 @@ This repository deliberately does not contain beta names, preview URLs, particip
 
 ## Beyond the hackathon
 
-The blueprint's moderated public repository, multi-user authentication, Postgres/Supabase, hosted workers, learned breath models, model marketplace, and CI-driven large-scale benchmarking are future deployment/infrastructure work. The private local foundation uses the existing React/Vite + Python + SQLite stack to keep the build free and reliable. Real Beta Tester findings require authorized free-credit synthesis, verified transcripts, matched consenting human recordings, repeated tests and independent human judgment.
+The blueprint's moderated public repository, multi-user authentication, Postgres/Supabase, hosted workers, validated learned breath models, model marketplace, and CI-driven large-scale benchmarking are future deployment/infrastructure work. The private local foundation uses the existing React/Vite + Python + SQLite stack to keep the build free and reliable. Real Beta Tester findings require authorized free-credit synthesis, verified transcripts, matched consenting human recordings, repeated tests and independent human judgment.
 
 ## License
 

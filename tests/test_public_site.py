@@ -76,3 +76,15 @@ def test_public_acoustic_demo_matches_actual_calibration_measurements():
         assert example["pause"] == actual["metrics"]["mean_pause_seconds"]
         assert example["level"] == actual["metrics"]["rms_dbfs"]
     assert "not speech or model performance" in source
+
+
+def test_public_model_claim_matches_packaged_calibration_evidence():
+    from shruti.acoustic_model import model_info
+
+    html = (Path(__file__).resolve().parents[1] / "docs" / "index.html").read_text(encoding="utf-8")
+    info = model_info()
+    held = info["evaluation"]["held_out"]
+    assert f"{info['training']['train_count']:,} original artificial non-speech windows" in html
+    assert f"{held['correct']}/{held['count']} correct" in html
+    assert f"{held['count'] - held['accepted']} unresolved" in html
+    assert "Real speech accuracy is unknown." in html

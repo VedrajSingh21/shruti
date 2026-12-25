@@ -1,5 +1,6 @@
 import { cloneElement, useEffect, useId, useRef, useState } from "react";
 import OverviewDashboard from "./OverviewDashboard";
+import SignalModelPanel from "./SignalModelPanel";
 import { FileAudio, UploadCloud, ArrowRight, Plus } from "lucide-react";
 
 const box = "min-w-0 rounded-xl border border-[#986443]/25 bg-[#FAF6EE]/90 p-5 shadow-xs";
@@ -263,6 +264,7 @@ function Anatomy({state, csrf, sampleId, selectSample, act, busy, navigate}) {
         <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-[#6A6052]">{a.warnings?.map((w,i)=><li key={i}>{w}</li>)}</ul>
         <div className="mt-3 flex flex-wrap gap-2"><button className="workspace-action" type="button" onClick={()=>navigate("comparison")}>Next: compare recordings <ArrowRight size={15}/></button><button className={secondary} type="button" onClick={()=>navigate("hub")}>Add another recording</button><button className={secondary} type="button" onClick={()=>saveJSON("shruti-voice-anatomy.json",detail)}>Export JSON</button><a className={secondary} href={"/api/hub/sample/"+id+"/report.csv"} download="shruti-voice-anatomy.csv">Export CSV</a></div>
       </section>
+      <SignalModelPanel key={id} id={id} csrf={csrf} readJSON={readJSON} saveJSON={saveJSON} seek={seek}/>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <section className={box}><h2 className="font-serif text-xl">Candidate breath regions</h2><p className={text}>Listen to a candidate before marking an actual observation.</p><div className="mt-3 max-h-56 overflow-auto">{!a.breath_candidates?.length&&<p className={text}>The heuristic did not identify candidates. That does not prove there were no breaths.</p>}{a.breath_candidates?.map((c,i)=><button key={i} type="button" className="block w-full border-b border-[#986443]/15 py-2 text-left text-xs hover:underline" onClick={()=>{setStart(String(c.start));setEnd(String(c.end));setLabel("unresolved");setAttest(false);seek(c.start,c.end);}}>Candidate {i+1}: {pretty(c.start)}–{pretty(c.end)} s · unverified → Listen</button>)}</div>
           <h3 className="mt-4 text-sm font-semibold">Detected pauses</h3><div className="max-h-40 overflow-auto">{a.pauses?.map((c,i)=><button key={i} className="block w-full py-1 text-left text-xs" onClick={()=>seek(c.start,c.end)} type="button">{pretty(c.start)}–{pretty(c.end)} seconds · listen</button>)}</div></section>

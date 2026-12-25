@@ -64,6 +64,29 @@ def inspect_audio(path: Path):
         raise typer.Exit(2) from None
 
 
+@app.command("model-info")
+def signal_model_info():
+    """Show the original signal model's training and held-out calibration results."""
+    from .acoustic_model import model_info
+
+    out(model_info())
+
+
+@app.command("model-inspect")
+def signal_model_inspect(path: Path):
+    """Inspect a local WAV with Shruti Signal; never classify human identity or breath."""
+    from .acoustic_model import inspect_signal
+    from .acoustics import MAX_WAV_BYTES
+
+    try:
+        if path.stat().st_size > MAX_WAV_BYTES:
+            raise ValueError("WAV exceeds 16 MiB")
+        out(inspect_signal(path.read_bytes()))
+    except (ValueError, OSError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2) from None
+
+
 @app.command("compare-audio")
 def compare_audio_cli(reference: Path, candidate: Path):
     """Compare two bounded local WAV recordings without provider requests."""

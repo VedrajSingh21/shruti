@@ -18,6 +18,9 @@ shruti = "shruti.cli:app"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.setuptools.package-data]
+shruti = ["model_data/*.json"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["shruti*"]

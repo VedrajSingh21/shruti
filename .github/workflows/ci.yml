@@ -23,6 +23,7 @@ jobs:
       - run: ruff format --check src tests scripts
       - run: pytest -q
       - run: shruti --help
+      - run: shruti model-info
       - run: shruti screen-text examples/installment-baseline.json 'आपकी किस्त सौ रुपये है।'
       - run: shruti setup-local
       - run: python scripts/public_guard.py
